@@ -1,0 +1,1048 @@
+---
+title: "Parsing Dates and Times"
+subtitle: "Weekly Clinton and Trump polling averages from Date objects, and the morning-versus-afternoon gap between Android and iPhone posts in Trump's campaign timestamps."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 13
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(dslabs)
+knitr::opts_chunk$set(out.width = "90%")
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 13: Parsing dates and times](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/dates-and-times.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how R stores dates and date-times relative to the January 1, 1970 epoch, and how **[lubridate](https://lubridate.tidyverse.org/)** parses text, converts time zones, extracts calendar components, and rounds timestamps for weekly, monthly, and hourly summaries.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `dates-and-times`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Parsing Dates and Times"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named dates-and-times. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Parsing Dates and Times\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+When analyzing data, we often encounter variables that record dates and times. Representing them purely as text makes chronological sorting and time arithmetic difficult, while representing them purely as raw day counts makes them hard for people to read.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[dslabs](https://cran.r-project.org/package=dslabs)**, with `#| message: false` so the startup messages stay out of the rendered page. Install either package if you do not have it. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and dslabs, with #| message: false so the startup messages stay out of the rendered page. Install either package if you do not have it. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+```
+
+###
+
+Loading **tidyverse** attaches **lubridate** automatically alongside **[dplyr](https://dplyr.tidyverse.org/)**, **[tidyr](https://tidyr.tidyverse.org/)**, **[stringr](https://stringr.tidyverse.org/)**, and **[ggplot2](https://ggplot2.tidyverse.org/)**. The **dslabs** package supplies the election polling and social media datasets used throughout this tutorial.
+
+## Dates and weekly election polls
+
+R defines a dedicated `Date` data type that displays calendar strings while storing numbers underneath. This topic explores how `Date` objects, **lubridate** parsers, and weekly rounding turn 4,208 U.S. presidential polls into a clear race timeline.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that converts `polls_us_election_2016` from **dslabs** into a tibble and selects `state`, `startdate`, `enddate`, `pollster`, `rawpoll_clinton`, and `rawpoll_trump`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-and-weekly-election-polls-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that converts polls_us_election_2016 from dslabs into a tibble and selects state, startdate, enddate, pollster, rawpoll_clinton, and rawpoll_trump. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: dates-and-weekly-election-polls-1-answer
+#| echo: true
+polls_us_election_2016 |>
+  as_tibble() |>
+  select(state, startdate, enddate, pollster, rawpoll_clinton, rawpoll_trump)
+```
+
+###
+
+The dates in `startdate` and `enddate` look like strings when printed, yet the `<date>` tag beneath each column header shows that R stores them as `Date` objects. Across all 4,208 polls, `startdate` spans one full year from `2015-11-06` to `2016-11-06`.
+
+### Exercise 2
+
+Replace the code in that chunk with a tibble comparing four `Date` values: `as.Date("1969-12-31")`, `as.Date("1970-01-01")`, `as.Date("1970-01-02")`, and `polls_us_election_2016$startdate[1]`. Include columns for the `date`, `class(date)`, and `as.numeric(date)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-and-weekly-election-polls-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a tibble comparing four Date values: as.Date(\"1969-12-31\"), as.Date(\"1970-01-01\"), as.Date(\"1970-01-02\"), and polls_us_election_2016$startdate[1]. Include columns for the date, class(date), and as.numeric(date). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: dates-and-weekly-election-polls-2-answer
+#| echo: true
+epoch_dates <- c(
+  as.Date("1969-12-31"),
+  as.Date("1970-01-01"),
+  as.Date("1970-01-02"),
+  polls_us_election_2016$startdate[1]
+)
+
+tibble(
+  date = epoch_dates,
+  class = class(epoch_dates),
+  days_since_epoch = as.numeric(epoch_dates)
+)
+```
+
+###
+
+Once computer programmers pick a reference day, called the *epoch*, dates can be converted to numbers by counting days since that day. In R and Unix, the epoch is January 1, 1970, so `1970-01-01` is day `0`, `1969-12-31` is day `-1`, and `2016-11-03` is day `17,108`.
+
+### Exercise 3
+
+Replace the code in that chunk to define the messy vector `c(20090101, "2009-01-02", "2009 01 03", "2009-1-4", "2009-1, 5", "Created on 2009 1 6", "200901 !!! 07")` and parse it with `ymd()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-and-weekly-election-polls-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to define the messy vector c(20090101, \"2009-01-02\", \"2009 01 03\", \"2009-1-4\", \"2009-1, 5\", \"Created on 2009 1 6\", \"200901 !!! 07\") and parse it with ymd(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: dates-and-weekly-election-polls-3-answer
+#| echo: true
+x <- c(
+  20090101, "2009-01-02", "2009 01 03", "2009-1-4",
+  "2009-1, 5", "Created on 2009 1 6", "200901 !!! 07"
+)
+
+ymd(x)
+```
+
+###
+
+The preferred format for dates is four-digit year, two-digit month, and two-digit day, YYYY-MM-DD, known as ISO 8601, because ordering ISO 8601 strings alphabetically also orders them by date. Even with spaces, commas, or extra words mixed in, `ymd()` extracts the seven consecutive dates from `2009-01-01` through `2009-01-07`.
+
+### Exercise 4
+
+Replace the code in that chunk with a one-row tibble that parses `"09/01/02"` three ways using `ymd()`, `mdy()`, and `dmy()`, and adds a column calling `make_date(2019, 7, 6)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-and-weekly-election-polls-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a one-row tibble that parses \"09/01/02\" three ways using ymd(), mdy(), and dmy(), and adds a column calling make_date(2019, 7, 6). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: dates-and-weekly-election-polls-4-answer
+#| echo: true
+ambiguous <- "09/01/02"
+
+tibble(
+  input = ambiguous,
+  ymd = ymd(ambiguous),
+  mdy = mdy(ambiguous),
+  dmy = dmy(ambiguous),
+  built = make_date(2019, 7, 6)
+)
+```
+
+###
+
+A string such as `"09/01/02"` could mean January 2, 2009 (`2009-01-02`), September 1, 2002 (`2002-09-01`), or January 9, 2002 (`2002-01-09`), so examining an entire vector of dates by process of elimination tells you which **lubridate** parser applies. When numeric year, month, and day values are already separate, `make_date()` constructs the `Date` object directly.
+
+### Exercise 5
+
+Replace the code in that chunk to set `set.seed(1)`, draw a random sample of 10 dates from `polls_us_election_2016$startdate`, sort them, and build a tibble with `date`, `year(date)`, `month(date, label = TRUE)`, `day(date)`, and `wday(date, label = TRUE)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-and-weekly-election-polls-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to set set.seed(1), draw a random sample of 10 dates from polls_us_election_2016$startdate, sort them, and build a tibble with date, year(date), month(date, label = TRUE), day(date), and wday(date, label = TRUE). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: dates-and-weekly-election-polls-5-answer
+#| echo: true
+set.seed(1)
+dates <- sample(polls_us_election_2016$startdate, 10) |> sort()
+
+tibble(
+  date = dates,
+  year = year(dates),
+  month = month(dates, label = TRUE),
+  day = day(dates),
+  wday = wday(dates, label = TRUE)
+)
+```
+
+###
+
+The functions `year()`, `month()`, `day()`, and `wday()` extract calendar components from `Date` vectors, and setting `label = TRUE` returns ordered month and weekday names such as `May` and `Thu`. Six of the ten randomly sampled polls started in September or October 2016, when campaign polling intensified before November 8.
+
+### Exercise 6
+
+Replace the code in that chunk to count all 4,208 polls in `polls_us_election_2016` by the weekday on which fieldwork began, using `wday(startdate, label = TRUE)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-and-weekly-election-polls-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to count all 4,208 polls in polls_us_election_2016 by the weekday on which fieldwork began, using wday(startdate, label = TRUE). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: dates-and-weekly-election-polls-6-answer
+#| echo: true
+polls_us_election_2016 |>
+  as_tibble() |>
+  count(wday = wday(startdate, label = TRUE))
+```
+
+###
+
+Because `wday()` with `label = TRUE` produces an ordered `<ord>` factor running from `Sun` through `Sat`, `count()` keeps the weekdays in calendar order instead of sorting them alphabetically. Poll launches peak on Friday (`886` polls) and Tuesday (`846` polls), and fall to `326` on Saturday and `309` on Sunday.
+
+### Exercise 7
+
+**[data.table](https://rdatatable.gitlab.io/data.table/)** provides integer-based date classes for large datasets. Replace the code in that chunk with a one-row tibble comparing `as.integer(object.size(polls_us_election_2016$startdate))` and `as.integer(object.size(data.table::as.IDate(polls_us_election_2016$startdate)))`, plus `data.table::mday(as.Date("2024-03-04"))`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-and-weekly-election-polls-7
+#| echo: false
+learnr2::question(
+  "data.table provides integer-based date classes for large datasets. Replace the code in that chunk with a one-row tibble comparing as.integer(object.size(polls_us_election_2016$startdate)) and as.integer(object.size(data.table::as.IDate(polls_us_election_2016$startdate))), plus data.table::mday(as.Date(\"2024-03-04\")). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: dates-and-weekly-election-polls-7-answer
+#| echo: true
+tibble(
+  date_bytes = as.integer(object.size(polls_us_election_2016$startdate)),
+  idate_bytes = as.integer(object.size(data.table::as.IDate(polls_us_election_2016$startdate))),
+  mday_march_4 = data.table::mday(as.Date("2024-03-04"))
+)
+```
+
+###
+
+In **data.table**, `mday()` is the equivalent of **lubridate**'s `day()`, returning `4` for `"2024-03-04"`, while `IDate` and `ITime` store dates and times as 4-byte integers rather than 8-byte doubles. Converting the 4,208 `startdate` entries with `as.IDate()` shrinks their memory footprint in half from `33,936` bytes to `17,168` bytes.
+
+### Exercise 8
+
+Replace the code in that chunk to round `startdate` in `polls_us_election_2016` to the nearest week with `round_date(startdate, unit = "week")`. For each `week`, summarize the poll count `n`, `Clinton = round(mean(rawpoll_clinton), 1)`, `Trump = round(mean(rawpoll_trump), 1)`, and `margin = round(mean(rawpoll_clinton - rawpoll_trump), 1)`, arranged by `week`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-and-weekly-election-polls-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to round startdate in polls_us_election_2016 to the nearest week with round_date(startdate, unit = \"week\"). For each week, summarize the poll count n, Clinton = round(mean(rawpoll_clinton), 1), Trump = round(mean(rawpoll_trump), 1), and margin = round(mean(rawpoll_clinton - rawpoll_trump), 1), arranged by week. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: dates-and-weekly-election-polls-8-answer
+#| echo: true
+polls_us_election_2016 |>
+  as_tibble() |>
+  mutate(week = round_date(startdate, unit = "week")) |>
+  summarize(
+    n = n(),
+    Clinton = round(mean(rawpoll_clinton), 1),
+    Trump = round(mean(rawpoll_trump), 1),
+    margin = round(mean(rawpoll_clinton - rawpoll_trump), 1),
+    .by = week
+  ) |>
+  arrange(week)
+```
+
+###
+
+`round_date()` rounds dates to the nearest year, quarter, month, week, day, hour, minute, or second so observations from the same week share a single reference date. The 4,208 polls span 53 weekly windows, starting with just `7` polls in `2015-11-08` and `1` poll in `2015-11-22`.
+
+### Exercise 9
+
+Filter that weekly summary to keep only the weeks in which `Trump` exceeded `Clinton`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: dates-and-weekly-election-polls-9
+#| echo: false
+learnr2::question(
+  "Filter that weekly summary to keep only the weeks in which Trump exceeded Clinton. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: dates-and-weekly-election-polls-9-answer
+#| echo: true
+polls_us_election_2016 |>
+  as_tibble() |>
+  mutate(week = round_date(startdate, unit = "week")) |>
+  summarize(
+    n = n(),
+    Clinton = round(mean(rawpoll_clinton), 1),
+    Trump = round(mean(rawpoll_trump), 1),
+    margin = round(mean(rawpoll_clinton - rawpoll_trump), 1),
+    .by = week
+  ) |>
+  filter(Trump > Clinton) |>
+  arrange(week)
+```
+
+###
+
+Trump led the weekly raw poll average in only 6 of the 53 weeks. Two occurred in small 2015 samples (`n = 8` and `n = 6`), his widest lead of `2.3` percentage points (`42.9%` to `40.6%`) came during the July 2016 Republican National Convention week (`2016-07-17`), and three narrow leads of `0.1` to `0.5` points appeared around Labor Day.
+
+### Exercise 10
+
+Remove the filter and instead reshape the unrounded weekly `Clinton` and `Trump` means across all 53 weeks into long format with `pivot_longer()`. Draw a **ggplot2** plot with `geom_line()` and `geom_point()` showing weekly mean support against `week`, colored by candidate. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: dates-and-weekly-election-polls-10
+#| echo: false
+learnr2::question(
+  "Remove the filter and instead reshape the unrounded weekly Clinton and Trump means across all 53 weeks into long format with pivot_longer(). Draw a ggplot2 plot with geom_line() and geom_point() showing weekly mean support against week, colored by candidate. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: dates-and-weekly-election-polls-10-answer
+#| echo: true
+#| fig-alt: "Line and point chart of weekly mean raw poll support for Clinton and Trump from November 2015 to November 2016. Clinton stays above Trump in almost every week, peaking near 49 percent in April 2016, while the gap narrows after July 2016."
+polls_us_election_2016 |>
+  as_tibble() |>
+  mutate(week = round_date(startdate, unit = "week")) |>
+  summarize(
+    Clinton = mean(rawpoll_clinton),
+    Trump = mean(rawpoll_trump),
+    .by = week
+  ) |>
+  pivot_longer(c(Clinton, Trump), names_to = "candidate", values_to = "support") |>
+  ggplot(aes(x = week, y = support, color = candidate)) +
+  geom_line() +
+  geom_point()
+```
+
+###
+
+Plotting functions in **ggplot2** are aware of the `Date` format, using the numeric representation to position points accurately while displaying month and year labels on the horizontal axis. Clinton peaks at `49.0%` to Trump's `34.6%` in the week of `2016-04-03` before the race tightens in late summer and autumn.
+
+### Exercise 11
+
+Improve the plot. Color Clinton blue (`"#2b6cb0"`) and Trump red (`"#c53030"`), format the y-axis ticks as percentages with `scales::label_percent(scale = 1)` from **[scales](https://scales.r-lib.org/)**, remove the legend title, and apply `theme_minimal()`. Add a Title Case title, a subtitle stating the main takeaway, human-readable axis labels, and a source caption noting `n = 4,208` polls. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: dates-and-weekly-election-polls-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Color Clinton blue (\"#2b6cb0\") and Trump red (\"#c53030\"), format the y-axis ticks as percentages with scales::label_percent(scale = 1) from scales, remove the legend title, and apply theme_minimal(). Add a Title Case title, a subtitle stating the main takeaway, human-readable axis labels, and a source caption noting n = 4,208 polls. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: dates-and-weekly-election-polls-11-answer
+#| echo: true
+#| fig-alt: "Polished line and point chart titled Weekly Clinton and Trump Support in 2016 U.S. Polls, from November 2015 to November 2016, in blue for Clinton and red for Trump. Clinton leads in 47 of 53 weeks, briefly trailing after the July Republican convention and around Labor Day before finishing at 45.1% to 43.4%."
+polls_us_election_2016 |>
+  as_tibble() |>
+  mutate(week = round_date(startdate, unit = "week")) |>
+  summarize(
+    Clinton = mean(rawpoll_clinton),
+    Trump = mean(rawpoll_trump),
+    .by = week
+  ) |>
+  pivot_longer(c(Clinton, Trump), names_to = "candidate", values_to = "support") |>
+  ggplot(aes(x = week, y = support, color = candidate)) +
+  geom_line() +
+  geom_point(size = 1.8) +
+  scale_color_manual(values = c(Clinton = "#2b6cb0", Trump = "#c53030")) +
+  scale_y_continuous(labels = scales::label_percent(scale = 1)) +
+  theme_minimal() +
+  labs(
+    title = "Weekly Clinton and Trump Support in 2016 U.S. Polls",
+    subtitle = "Clinton led in 47 of 53 weeks, trailing briefly at the July convention and around Labor Day",
+    x = "Week of poll start date",
+    y = "Mean raw poll support",
+    color = NULL,
+    caption = "Source: dslabs package, FiveThirtyEight 2016 U.S. presidential election polls (n = 4,208)"
+  )
+```
+
+###
+
+Because `rawpoll_clinton` and `rawpoll_trump` are stored on a 0-to-100 scale rather than as 0-to-1 proportions, `scales::label_percent(scale = 1)` appends `%` signs without multiplying the values by 100. In the final pre-election week of `2016-11-06` (`57` polls), Clinton averaged `45.1%` and Trump averaged `43.4%`, a `1.7`-point raw polling lead close to her `2.1`-point national popular-vote margin.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Plot weekly 2016 Clinton and Trump polling averages
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: dates-and-weekly-election-polls-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Plot weekly 2016 Clinton and Trump polling averages In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9b4e2c1 (HEAD -> main, origin/main) Plot weekly 2016 Clinton and Trump polling averages
+4d8a1f0 Create analysis.qmd
+1c7e5b3 Initial commit
+```
+
+###
+
+Rounding daily poll start dates into weekly bins smoothed day-to-day pollster noise into a 53-week series without losing the convention bounce or the autumn tightening. Next, we move from calendar dates to timestamps that carry hours, minutes, seconds, and time zones.
+
+## Date-times and time zones
+
+Calendar dates suffice for multi-day polls, while timestamped events require date-time objects (`POSIXct`) and explicit time zones. This topic examines monthly and weekly polling patterns in `brexit_polls`, then converts `trump_tweets` timestamps into New York time to compare Android and iPhone posting hours.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that converts `brexit_polls` from **dslabs** into a tibble and selects `startdate`, `enddate`, `pollster`, `poll_type`, `remain`, `leave`, and `spread`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: date-times-and-time-zones-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that converts brexit_polls from dslabs into a tibble and selects startdate, enddate, pollster, poll_type, remain, leave, and spread. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: date-times-and-time-zones-1-answer
+#| echo: true
+brexit_polls |>
+  as_tibble() |>
+  select(startdate, enddate, pollster, poll_type, remain, leave, spread)
+```
+
+###
+
+`brexit_polls` contains `127` United Kingdom European Union membership referendum polls conducted in 2016, with `startdate` running from `2016-01-08` up to referendum day on `2016-06-23`. Unlike `polls_us_election_2016`, `remain` and `leave` are stored as proportions between `0` and `1`, such as `0.52` and `0.48`.
+
+### Exercise 2
+
+Replace the code in that chunk to group `brexit_polls` by `month = month(startdate, label = TRUE)` and summarize the poll count `n`, `remain = round(mean(remain), 3)`, and `leave = round(mean(leave), 3)`, arranged by `month`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: date-times-and-time-zones-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to group brexit_polls by month = month(startdate, label = TRUE) and summarize the poll count n, remain = round(mean(remain), 3), and leave = round(mean(leave), 3), arranged by month. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: date-times-and-time-zones-2-answer
+#| echo: true
+brexit_polls |>
+  as_tibble() |>
+  mutate(month = month(startdate, label = TRUE)) |>
+  summarize(
+    n = n(),
+    remain = round(mean(remain), 3),
+    leave = round(mean(leave), 3),
+    .by = month
+  ) |>
+  arrange(month)
+```
+
+###
+
+Monthly polling volume nearly tripled from `11` polls in January to `32` in June, with `25` polls starting in April alone. Average support for `remain` led `leave` in every month from January (`0.447` vs. `0.406`) through May (`0.452` vs. `0.422`), and only in June did `leave` pull ahead (`0.457` vs. `0.452`).
+
+### Exercise 3
+
+Replace the code in that chunk to count `brexit_polls` by the weekday on which each poll ended, using `wday(enddate, label = TRUE)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: date-times-and-time-zones-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to count brexit_polls by the weekday on which each poll ended, using wday(enddate, label = TRUE). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: date-times-and-time-zones-3-answer
+#| echo: true
+brexit_polls |>
+  as_tibble() |>
+  count(wday = wday(enddate, label = TRUE))
+```
+
+###
+
+Fieldwork end dates cluster sharply around British newspaper publishing schedules. Sunday is the most common closing day with `37` of the `127` polls (`29.1%`), followed by Tuesday (`23`) and Monday (`20`), while Saturday has only `4`.
+
+### Exercise 4
+
+**lubridate** parses strings with clock times into R's `POSIXct` date-time class. Replace the code in that chunk with a one-row tibble containing `ymd_hms("2016-06-23 22:00:00", tz = "UTC")`, `mdy_hms("Nov/2/2012 12:34:56")`, the first class name of the `ymd_hms()` result, its `as.numeric()` value, and `as.character(hms("12:34:56"))`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: date-times-and-time-zones-4
+#| echo: false
+learnr2::question(
+  "lubridate parses strings with clock times into R's POSIXct date-time class. Replace the code in that chunk with a one-row tibble containing ymd_hms(\"2016-06-23 22:00:00\", tz = \"UTC\"), mdy_hms(\"Nov/2/2012 12:34:56\"), the first class name of the ymd_hms() result, its as.numeric() value, and as.character(hms(\"12:34:56\")). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: date-times-and-time-zones-4-answer
+#| echo: true
+dt_iso <- ymd_hms("2016-06-23 22:00:00", tz = "UTC")
+dt_us <- mdy_hms("Nov/2/2012 12:34:56")
+
+tibble(
+  iso_parsed = dt_iso,
+  us_parsed = dt_us,
+  iso_class = class(dt_iso)[1],
+  epoch_seconds = as.numeric(dt_iso),
+  clock_period = as.character(hms("12:34:56"))
+)
+```
+
+###
+
+Whereas `Date` stores whole days since `1970-01-01`, `POSIXct` stores seconds since `1970-01-01 00:00:00 UTC` (`1,466,719,200` seconds for `2016-06-23 22:00:00 UTC`), printed as `<dttm>` in tibbles. Parsers such as `ymd_hms()` and `mdy_hms()` handle full date-times, while `hms()` parses a standalone time string into a `Period` (`12H 34M 56S`).
+
+### Exercise 5
+
+You can list available IANA time zones with `OlsonNames()` and convert a `POSIXct` display zone with `with_tz()`. Replace the code in that chunk to parse Brexit poll-closing time `ymd_hms("2016-06-23 22:00:00", tz = "Europe/London")`, convert it to `"America/New_York"` with `with_tz()`, and build a one-row tibble checking `"America/New_York" %in% OlsonNames()`, both formatted timestamps (`usetz = TRUE`), and whether their `as.numeric()` values are equal. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: date-times-and-time-zones-5
+#| echo: false
+learnr2::question(
+  "You can list available IANA time zones with OlsonNames() and convert a POSIXct display zone with with_tz(). Replace the code in that chunk to parse Brexit poll-closing time ymd_hms(\"2016-06-23 22:00:00\", tz = \"Europe/London\"), convert it to \"America/New_York\" with with_tz(), and build a one-row tibble checking \"America/New_York\" %in% OlsonNames(), both formatted timestamps (usetz = TRUE), and whether their as.numeric() values are equal. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: date-times-and-time-zones-5-answer
+#| echo: true
+polls_close_london <- ymd_hms("2016-06-23 22:00:00", tz = "Europe/London")
+polls_close_ny <- with_tz(polls_close_london, tzone = "America/New_York")
+
+tibble(
+  has_ny_zone = "America/New_York" %in% OlsonNames(),
+  london = format(polls_close_london, usetz = TRUE),
+  new_york = format(polls_close_ny, usetz = TRUE),
+  same_instant = as.numeric(polls_close_london) == as.numeric(polls_close_ny)
+)
+```
+
+###
+
+Region-city identifiers from `OlsonNames()`, such as `"Europe/London"` and `"America/New_York"`, apply Daylight Saving Time rules automatically, turning 10:00 PM British Summer Time (`22:00:00 BST`) into 5:00 PM Eastern Daylight Time (`17:00:00 EDT`). Because `with_tz()` re-labels how the clock reads without changing the instant in time, `same_instant` is `TRUE`.
+
+### Exercise 6
+
+Now turn to `trump_tweets` from **dslabs**. Replace the code in that chunk to convert `trump_tweets` into a tibble, count posts by `source` in descending order, and keep the top 5 rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: date-times-and-time-zones-6
+#| echo: false
+learnr2::question(
+  "Now turn to trump_tweets from dslabs. Replace the code in that chunk to convert trump_tweets into a tibble, count posts by source in descending order, and keep the top 5 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: date-times-and-time-zones-6-answer
+#| echo: true
+trump_tweets |>
+  as_tibble() |>
+  count(source, sort = TRUE) |>
+  slice_head(n = 5)
+```
+
+###
+
+`trump_tweets` holds `20,761` non-retweet posts from May 2009 through January 2018, and three clients account for `93.1%` of them: `Twitter Web Client` (`10,718`), `Twitter for Android` (`4,652`), and `Twitter for iPhone` (`3,962`). During the 2016 campaign, analysts tested whether Trump himself posted from the Android phone while campaign staff posted from the iPhone.
+
+### Exercise 7
+
+Before extracting hours from `trump_tweets$created_at`, verify its time zone against a known real-world event: Trump's 11:00 AM New York campaign launch on June 16, 2015. Replace the code in that chunk to create `created_ny = with_tz(created_at, tzone = "America/New_York")`, keep rows where `as_date(created_ny) == ymd("2015-06-16")` and `str_detect(text, "announcement|11AM")`, and select `created_at`, `created_ny`, and `text`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: date-times-and-time-zones-7
+#| echo: false
+learnr2::question(
+  "Before extracting hours from trump_tweets$created_at, verify its time zone against a known real-world event: Trump's 11:00 AM New York campaign launch on June 16, 2015. Replace the code in that chunk to create created_ny = with_tz(created_at, tzone = \"America/New_York\"), keep rows where as_date(created_ny) == ymd(\"2015-06-16\") and str_detect(text, \"announcement|11AM\"), and select created_at, created_ny, and text. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: date-times-and-time-zones-7-answer
+#| echo: true
+trump_tweets |>
+  as_tibble() |>
+  mutate(created_ny = with_tz(created_at, tzone = "America/New_York")) |>
+  filter(
+    as_date(created_ny) == ymd("2015-06-16"),
+    str_detect(text, "announcement|11AM")
+  ) |>
+  select(created_at, created_ny, text)
+```
+
+###
+
+The post reading `"In one hour I will be making a major announcement"` before `"11AM"` sits at `14:01:13` in raw UTC seconds, and `with_tz(created_at, tzone = "America/New_York")` shifts it four hours back to `10:01:13` local New York time. Auditing timestamps against a known clock reference prevents a four- or five-hour shift across every hourly summary that follows.
+
+### Exercise 8
+
+Examine monthly device usage to see when both phones were active at the same time. Replace the code in that chunk to filter `trump_tweets` to `"Twitter for Android"` and `"Twitter for iPhone"`, create `device = str_remove(source, "Twitter for ")`, `created_ny = with_tz(created_at, tzone = "America/New_York")`, and `month = as_date(floor_date(created_ny, unit = "month"))`, keep months from `"2016-08-01"` through `"2017-05-01"`, count posts by `month` and `device`, and pivot wider with `values_fill = 0`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: date-times-and-time-zones-8
+#| echo: false
+learnr2::question(
+  "Examine monthly device usage to see when both phones were active at the same time. Replace the code in that chunk to filter trump_tweets to \"Twitter for Android\" and \"Twitter for iPhone\", create device = str_remove(source, \"Twitter for \"), created_ny = with_tz(created_at, tzone = \"America/New_York\"), and month = as_date(floor_date(created_ny, unit = \"month\")), keep months from \"2016-08-01\" through \"2017-05-01\", count posts by month and device, and pivot wider with values_fill = 0. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: date-times-and-time-zones-8-answer
+#| echo: true
+trump_tweets |>
+  as_tibble() |>
+  filter(source %in% c("Twitter for Android", "Twitter for iPhone")) |>
+  mutate(
+    device = str_remove(source, "Twitter for "),
+    created_ny = with_tz(created_at, tzone = "America/New_York"),
+    month = as_date(floor_date(created_ny, unit = "month"))
+  ) |>
+  filter(month >= ymd("2016-08-01"), month <= ymd("2017-05-01")) |>
+  count(month, device) |>
+  pivot_wider(names_from = device, values_from = n, values_fill = 0) |>
+  arrange(month)
+```
+
+###
+
+`floor_date()` rounds every timestamp down to the first day of its month, revealing that iPhone posts peaked at `296` in October 2016 while Android posts dropped from `108` in February 2017 to `26` in March and `0` in April and May after Trump switched exclusively to an iPhone in the White House. To compare the two phones while two different groups were using them, we must restrict our hourly analysis to the 2016 campaign window (`2015-06-16` through `2016-11-08`).
+
+### Exercise 9
+
+**lubridate** provides `hour()`, `minute()`, and `second()` to extract clock fields from date-times. Replace the code in that chunk to keep Android and iPhone posts with `as_date(created_ny)` from `"2015-06-16"` through `"2016-11-08"`, count posts by `device` and `hour = hour(created_ny)`, and add `prop = round(n / sum(n), 3)` within each `device`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: date-times-and-time-zones-9
+#| echo: false
+learnr2::question(
+  "lubridate provides hour(), minute(), and second() to extract clock fields from date-times. Replace the code in that chunk to keep Android and iPhone posts with as_date(created_ny) from \"2015-06-16\" through \"2016-11-08\", count posts by device and hour = hour(created_ny), and add prop = round(n / sum(n), 3) within each device. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: date-times-and-time-zones-9-answer
+#| echo: true
+trump_tweets |>
+  as_tibble() |>
+  filter(source %in% c("Twitter for Android", "Twitter for iPhone")) |>
+  mutate(
+    device = str_remove(source, "Twitter for "),
+    created_ny = with_tz(created_at, tzone = "America/New_York")
+  ) |>
+  filter(
+    as_date(created_ny) >= ymd("2015-06-16"),
+    as_date(created_ny) <= ymd("2016-11-08")
+  ) |>
+  count(device, hour = hour(created_ny)) |>
+  mutate(prop = round(n / sum(n), 3), .by = device)
+```
+
+###
+
+`hour(created_ny)` extracts New York clock hours from `0` (midnight) to `23` (11:00 PM) across `1,852` Android posts and `2,108` iPhone posts during the campaign. Android activity surges in the early morning—rising to `0.072` (`134` posts) at 6:00 AM, `0.100` (`185` posts) at 7:00 AM, `0.107` (`198` posts) at 8:00 AM, and `0.111` (`205` posts) at 9:00 AM.
+
+### Exercise 10
+
+Use the unrounded `prop = n / sum(n)` values from that campaign summary to draw a **ggplot2** chart with `geom_line()` and `geom_point()`, mapping `hour` to `x`, `prop` to `y`, and `device` to `color`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: date-times-and-time-zones-10
+#| echo: false
+learnr2::question(
+  "Use the unrounded prop = n / sum(n) values from that campaign summary to draw a ggplot2 chart with geom_line() and geom_point(), mapping hour to x, prop to y, and device to color. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: date-times-and-time-zones-10-answer
+#| echo: true
+#| fig-alt: "Line and point chart of the proportion of campaign tweets by New York hour of day, from 0 to 23, for Android and iPhone. Android peaks sharply between hours 6 and 9 above 0.11, whereas iPhone stays near zero until hour 8 and peaks in the late afternoon near 0.084."
+trump_tweets |>
+  as_tibble() |>
+  filter(source %in% c("Twitter for Android", "Twitter for iPhone")) |>
+  mutate(
+    device = str_remove(source, "Twitter for "),
+    created_ny = with_tz(created_at, tzone = "America/New_York")
+  ) |>
+  filter(
+    as_date(created_ny) >= ymd("2015-06-16"),
+    as_date(created_ny) <= ymd("2016-11-08")
+  ) |>
+  count(device, hour = hour(created_ny)) |>
+  mutate(prop = n / sum(n), .by = device) |>
+  ggplot(aes(x = hour, y = prop, color = device)) +
+  geom_line() +
+  geom_point()
+```
+
+###
+
+The two devices follow unmistakably different daily schedules. Between 6:00 AM and 9:59 AM (`hour` 6 through 9), Android accounts for `39.0%` of its campaign posts (`722` of `1,852`), more than five times the iPhone's `7.0%` share (`147` of `2,108`) in those same morning hours.
+
+### Exercise 11
+
+Improve the plot. Set x-axis breaks every 3 hours (`seq(0, 21, by = 3)`), format the y-axis as percentages with `scales::label_percent()`, remove the legend title, and apply `theme_minimal()`. Add a Title Case title, a subtitle stating the main takeaway, human-readable axis labels noting New York time, and a source caption with the date window and `n = 3,960` posts. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: date-times-and-time-zones-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Set x-axis breaks every 3 hours (seq(0, 21, by = 3)), format the y-axis as percentages with scales::label_percent(), remove the legend title, and apply theme_minimal(). Add a Title Case title, a subtitle stating the main takeaway, human-readable axis labels noting New York time, and a source caption with the date window and n = 3,960 posts. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: date-times-and-time-zones-11-answer
+#| echo: true
+#| fig-alt: "Polished line and point chart titled Hourly Campaign Tweet Share by Device, showing percent of each device's tweets by hour of day in New York time from June 16, 2015 to November 8, 2016. Android peaks in the morning from 6 to 9 AM at up to 11.1%, while iPhone peaks during afternoon work hours at 8.4% at 5 PM."
+trump_tweets |>
+  as_tibble() |>
+  filter(source %in% c("Twitter for Android", "Twitter for iPhone")) |>
+  mutate(
+    device = str_remove(source, "Twitter for "),
+    created_ny = with_tz(created_at, tzone = "America/New_York")
+  ) |>
+  filter(
+    as_date(created_ny) >= ymd("2015-06-16"),
+    as_date(created_ny) <= ymd("2016-11-08")
+  ) |>
+  count(device, hour = hour(created_ny)) |>
+  mutate(prop = n / sum(n), .by = device) |>
+  ggplot(aes(x = hour, y = prop, color = device)) +
+  geom_line() +
+  geom_point(size = 1.8) +
+  scale_x_continuous(breaks = seq(0, 21, by = 3)) +
+  scale_y_continuous(labels = scales::label_percent()) +
+  theme_minimal() +
+  labs(
+    title = "Hourly Campaign Tweet Share by Device",
+    subtitle = "Android posts surged from 6 to 9 AM, while iPhone posts peaked during afternoon work hours",
+    x = "Hour of day (America/New_York, 0 = midnight)",
+    y = "Share of device's tweets",
+    color = NULL,
+    caption = "Source: dslabs package, Trump Twitter Archive, June 16, 2015–November 8, 2016 (n = 3,960)"
+  )
+```
+
+###
+
+Whereas Android peaked at `11.1%` in the 9:00 AM hour with a second evening bump around 8:00 PM (`5.4%`), iPhone activity tracked standard campaign office hours, peaking at `8.4%` in the 5:00 PM hour and `8.1%` in the 6:00 PM hour. For measuring elapsed durations between two timestamps directly, **lubridate** also pairs with `difftime()`, `interval()`, and `time_length()`.
+
+## Summary
+
+This tutorial covered [Chapter 13: Parsing dates and times](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/dates-and-times.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how R stores dates and date-times relative to the January 1, 1970 epoch, and how **lubridate** parses text, converts time zones, extracts calendar components, and rounds timestamps for weekly, monthly, and hourly summaries.
+
+For a complete guide to intervals, durations, periods, and time-zone arithmetic, read the [Do more with dates and times in R](https://lubridate.tidyverse.org/articles/lubridate.html) vignette on the **lubridate** website and the [Dates and times chapter](https://r4ds.hadley.nz/datetimes.html) of *R for Data Science*.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/dates-and-times/blob/main/analysis.qmd
+```
+
+###
+
+Whenever you import a new dataset with dates or timestamps, check both `class()` and the time zone before aggregating. Storing dates in ISO 8601 (`YYYY-MM-DD`) and converting timestamps with `with_tz()` prevents silent calendar and clock bugs downstream.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/dates-and-times/
+```
+
+###
+
+Your published page pairs two complementary time scales: weekly `Date` aggregation across a year of presidential polling and hourly `POSIXct` aggregation across campaign social media timestamps.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "dates-and-times")
+```

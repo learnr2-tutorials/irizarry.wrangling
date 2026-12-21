@@ -1,0 +1,1181 @@
+---
+title: "Programming Basics"
+subtitle: "Conditional expressions and custom functions on US murder rates and student heights, and loops versus functionals for Gauss's sum and the birthday paradox."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 3
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(dslabs)
+knitr::opts_chunk$set(out.width = "90%")
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 3: Programming basics](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/programming-basics.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how to write conditional expressions, custom functions, explicit package namespaces, for-loops, and vectorized functionals in R, applying them to datasets from **[dslabs](https://cran.r-project.org/package=dslabs)** and visualizing the results with **[ggplot2](https://ggplot2.tidyverse.org/)**.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `programming-basics`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Programming Basics"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named programming-basics. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Programming Basics\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+R is not just a data analysis environment, but a programming language. Conditional expressions, functions, and for-loops are key building blocks for programming that are also useful during everyday data analysis.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads the **[tidyverse](https://www.tidyverse.org/)** and **dslabs**, with `#| message: false` so the startup messages stay out of the rendered page. Install either one if you do not have it. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads the tidyverse and dslabs, with #| message: false so the startup messages stay out of the rendered page. Install either one if you do not have it. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+```
+
+###
+
+By coding in R, we can efficiently perform exploratory data analysis, build data analysis pipelines, and prepare data visualizations to communicate results. **dslabs** ships the chapter's 2010 US gun-murder table (`murders`), missing-value vector (`na_example`), and student height survey (`heights`).
+
+## Conditionals and functions
+
+Conditional expressions control which code runs, and custom functions turn repeated calculations into reusable tools. This topic uses both to flag low-rate and high-rate jurisdictions in `murders` and to summarize self-reported student heights in `heights`.
+
+### Exercise 1
+
+Start a new chunk that converts `murders` (from **dslabs**) to a tibble, adds a `rate` column for gun murders per 100,000 residents (`total / population * 100000`), and sorts from the lowest rate to the highest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditionals-and-functions-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk that converts murders (from dslabs) to a tibble, adds a rate column for gun murders per 100,000 residents (total / population * 100000), and sorts from the lowest rate to the highest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditionals-and-functions-1-answer
+#| echo: true
+murders |>
+  as_tibble() |>
+  mutate(rate = total / population * 100000) |>
+  arrange(rate)
+```
+
+###
+
+`murders` holds 51 rows, covering the 50 US states plus the District of Columbia from 2010 FBI Uniform Crime Reports. Vermont has the lowest gun-murder rate at 0.320 per 100,000 (2 murders among 625,741 residents), followed by New Hampshire at 0.380.
+
+### Exercise 2
+
+Replace the code in the working chunk so it computes the vector of gun-murder rates per 100,000, finds the index of the lowest rate, and runs two conditional checks: first printing the jurisdiction's name if that minimum rate is below `0.5` (and `"No state has a murder rate that low."` otherwise), and second repeating the check for a cutoff of `0.25`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditionals-and-functions-2
+#| echo: false
+learnr2::question(
+  "Replace the code in the working chunk so it computes the vector of gun-murder rates per 100,000, finds the index of the lowest rate, and runs two conditional checks: first printing the jurisdiction's name if that minimum rate is below 0.5 (and \"No state has a murder rate that low.\" otherwise), and second repeating the check for a cutoff of 0.25. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditionals-and-functions-2-answer
+#| echo: true
+murder_rate <- murders$total / murders$population * 100000
+ind <- which.min(murder_rate)
+
+if (murder_rate[ind] < 0.5) {
+  print(murders$state[ind])
+} else {
+  print("No state has a murder rate that low.")
+}
+
+if (murder_rate[ind] < 0.25) {
+  print(murders$state[ind])
+} else {
+  print("No state has a murder rate that low.")
+}
+```
+
+###
+
+Conditional expressions are used for *flow control*, and an if-else statement protects us from the case in which no state satisfies the condition. Vermont's minimum rate of 0.320 per 100,000 clears the 0.5 cutoff, whereas lowering the cutoff to 0.25 prints `"No state has a murder rate that low."` instead of returning an empty vector.
+
+### Exercise 3
+
+Replace the code in the working chunk with a one-row tibble summarizing logical conditions across all 51 rows of `murders`: whether any jurisdiction recorded zero gun murders (`any_zero`), whether all jurisdictions recorded at least one gun murder (`all_positive`), whether any rate exceeded 10 per 100,000 (`any_above_10`), and how many jurisdictions had rates above 5 per 100,000 (`n_above_5`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditionals-and-functions-3
+#| echo: false
+learnr2::question(
+  "Replace the code in the working chunk with a one-row tibble summarizing logical conditions across all 51 rows of murders: whether any jurisdiction recorded zero gun murders (any_zero), whether all jurisdictions recorded at least one gun murder (all_positive), whether any rate exceeded 10 per 100,000 (any_above_10), and how many jurisdictions had rates above 5 per 100,000 (n_above_5). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditionals-and-functions-3-answer
+#| echo: true
+murders |>
+  as_tibble() |>
+  mutate(rate = total / population * 100000) |>
+  summarize(
+    any_zero = any(total == 0),
+    all_positive = all(total > 0),
+    any_above_10 = any(rate > 10),
+    n_above_5 = sum(rate > 5)
+  )
+```
+
+###
+
+The `any()` function takes a vector of logicals and returns `TRUE` if any of the entries is `TRUE`, while `all()` returns `TRUE` if all of the entries are `TRUE`. Every jurisdiction recorded at least two gun murders in 2010 (`any_zero` is `FALSE` and `all_positive` is `TRUE`), while four jurisdictions topped 5 per 100,000 and at least one topped 10.
+
+### Exercise 4
+
+Replace the code in the working chunk to inspect `na_example` (from **dslabs**): build `no_nas` by replacing every missing value in `na_example` with `0` while keeping non-missing entries unchanged, and return a one-row tibble with the missing count before (`nas_before`) and after (`nas_after`), plus the average ignoring `NA`s (`mean_ignoring_na`) and the average of `no_nas` (`mean_with_zeros`), both rounded to two decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditionals-and-functions-4
+#| echo: false
+learnr2::question(
+  "Replace the code in the working chunk to inspect na_example (from dslabs): build no_nas by replacing every missing value in na_example with 0 while keeping non-missing entries unchanged, and return a one-row tibble with the missing count before (nas_before) and after (nas_after), plus the average ignoring NAs (mean_ignoring_na) and the average of no_nas (mean_with_zeros), both rounded to two decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditionals-and-functions-4-answer
+#| echo: true
+no_nas <- ifelse(is.na(na_example), 0, na_example)
+
+tibble(
+  nas_before = sum(is.na(na_example)),
+  nas_after = sum(is.na(no_nas)),
+  mean_ignoring_na = round(mean(na_example, na.rm = TRUE), 2),
+  mean_with_zeros = round(mean(no_nas), 2)
+)
+```
+
+###
+
+`ifelse()` is particularly useful because it works on vectors, examining each entry of a logical vector and returning the matching element from its second or third argument (**[dplyr](https://dplyr.tidyverse.org/)** offers `if_else()` as a stricter type-safe alternative). Replacing all 145 missing entries in the 1,000-element `na_example` vector with zeros reduces `nas_after` to `0`, but pulls the mean down from `2.30` to `1.97` because those imputed zeros count as real observations.
+
+### Exercise 5
+
+Replace the code in the working chunk to transform `murders` into a tibble with `rate` rounded to two decimal places, `label` set to the two-letter abbreviation `abb` whenever `state` is longer than 8 characters (and `state` otherwise), and `rate_group` set to `"Above 3"` when `rate > 3` (and `"3 or fewer"` otherwise). Sort from highest rate to lowest and display `state`, `label`, `region`, `rate`, and `rate_group` for the top 6 rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditionals-and-functions-5
+#| echo: false
+learnr2::question(
+  "Replace the code in the working chunk to transform murders into a tibble with rate rounded to two decimal places, label set to the two-letter abbreviation abb whenever state is longer than 8 characters (and state otherwise), and rate_group set to \"Above 3\" when rate > 3 (and \"3 or fewer\" otherwise). Sort from highest rate to lowest and display state, label, region, rate, and rate_group for the top 6 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditionals-and-functions-5-answer
+#| echo: true
+murders |>
+  as_tibble() |>
+  mutate(
+    rate = round(total / population * 100000, 2),
+    label = ifelse(nchar(state) > 8, abb, state),
+    rate_group = ifelse(rate > 3, "Above 3", "3 or fewer")
+  ) |>
+  arrange(desc(rate)) |>
+  select(state, label, region, rate, rate_group) |>
+  slice_head(n = 6)
+```
+
+###
+
+Across all 51 jurisdictions, 20 names exceed 8 characters and are shortened to their postal codes, including `"DC"` (16.45 per 100,000), `"LA"` (7.74), and `"SC"` (4.48), while 8-character names like `"Missouri"` (5.36), `"Maryland"` (5.07), and `"Delaware"` (4.23) stay intact. Five of these six highest-rate jurisdictions lie in the South, and Missouri in North Central is the lone exception.
+
+### Exercise 6
+
+Replace the code in the working chunk to define a custom function `avg(x)` that stores the sum `s` and length `n` of `x` and returns `s / n`. Above the summary, assign `s <- 3` in the chunk, then return a one-row tibble showing `avg(1:10)` (`avg_1_to_10`), whether `mean(1:100)` and `avg(1:100)` are `identical()` (`matches_mean`), and the value of `s` outside the function (`s_outside`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditionals-and-functions-6
+#| echo: false
+learnr2::question(
+  "Replace the code in the working chunk to define a custom function avg(x) that stores the sum s and length n of x and returns s / n. Above the summary, assign s <- 3 in the chunk, then return a one-row tibble showing avg(1:10) (avg_1_to_10), whether mean(1:100) and avg(1:100) are identical() (matches_mean), and the value of s outside the function (s_outside). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditionals-and-functions-6-answer
+#| echo: true
+avg <- function(x) {
+  s <- sum(x)
+  n <- length(x)
+  s / n
+}
+
+s <- 3
+
+tibble(
+  avg_1_to_10 = avg(1:10),
+  matches_mean = identical(mean(1:100), avg(1:100)),
+  s_outside = s
+)
+```
+
+###
+
+Variables defined inside a function are not saved in the workspace, so `s` and `n` are created and changed only during the call to `avg()`. Even though `avg(1:10)` sets its local `s` to `55` to return `5.5` (and matches `mean(1:100)` identically), `s_outside` is still `3` afterward.
+
+### Exercise 7
+
+Extend `avg()` to accept a second argument, `arithmetic = TRUE`, returning `sum(x) / n` when `arithmetic` is `TRUE` and the chapter's geometric-mean formula `prod(x)^(1 / n)` when `arithmetic` is `FALSE`. Test both versions on `heights` (from **dslabs**) grouped by `sex`, reporting row count `n`, `arith_in` rounded to two decimal places, and `geom_in` rounded to two decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditionals-and-functions-7
+#| echo: false
+learnr2::question(
+  "Extend avg() to accept a second argument, arithmetic = TRUE, returning sum(x) / n when arithmetic is TRUE and the chapter's geometric-mean formula prod(x)^(1 / n) when arithmetic is FALSE. Test both versions on heights (from dslabs) grouped by sex, reporting row count n, arith_in rounded to two decimal places, and geom_in rounded to two decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditionals-and-functions-7-answer
+#| echo: true
+avg <- function(x, arithmetic = TRUE) {
+  n <- length(x)
+  ifelse(arithmetic, sum(x) / n, prod(x)^(1 / n))
+}
+
+heights |>
+  as_tibble() |>
+  summarize(
+    n = n(),
+    arith_in = round(avg(height), 2),
+    geom_in = round(avg(height, arithmetic = FALSE), 2),
+    .by = sex
+  )
+```
+
+###
+
+Functions you define can have multiple arguments as well as default values, so `avg(height)` uses `arithmetic = TRUE` automatically while `avg(height, arithmetic = FALSE)` switches to the geometric average. On `heights` (812 men averaging `69.31` inches and 238 women averaging `64.94` inches), multiplying hundreds of 60-to-75-inch numbers overflows R's floating-point limit of roughly $1.8 \times 10^{308}$ and turns `geom_in` into `Inf`.
+
+### Exercise 8
+
+Fix the geometric-mean branch inside `avg()` by computing `exp(mean(log(x)))` so it never overflows, and summarize `heights` by `sex` with `n`, `arith_in` (rounded to two decimal places), `geom_in` (rounded to two decimal places), and `pct_6ft` (the percentage of students at least 72 inches tall, rounded to one decimal place). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditionals-and-functions-8
+#| echo: false
+learnr2::question(
+  "Fix the geometric-mean branch inside avg() by computing exp(mean(log(x))) so it never overflows, and summarize heights by sex with n, arith_in (rounded to two decimal places), geom_in (rounded to two decimal places), and pct_6ft (the percentage of students at least 72 inches tall, rounded to one decimal place). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditionals-and-functions-8-answer
+#| echo: true
+avg <- function(x, arithmetic = TRUE) {
+  if (arithmetic) mean(x) else exp(mean(log(x)))
+}
+
+heights |>
+  as_tibble() |>
+  summarize(
+    n = n(),
+    arith_in = round(avg(height), 2),
+    geom_in = round(avg(height, arithmetic = FALSE), 2),
+    pct_6ft = round(100 * mean(height >= 72), 1),
+    .by = sex
+  )
+```
+
+###
+
+Because $\exp(\frac{1}{n}\sum \log x_i)$ equals $(\prod x_i)^{1/n}$ mathematically without ever forming the huge product, updating `avg()` in one place fixes every downstream group summary. Male students have an arithmetic mean of `69.31` inches (`69.22` geometric) with `26.5`% at least 6 feet tall, compared with `64.94` inches (`64.83` geometric) and `3.8`% among female students.
+
+### Exercise 9
+
+Keep the fixed `avg()` in the working chunk and apply it to `murders` (with `rate = total / population * 100000`) grouped by `region`: report the number of jurisdictions `n`, `arith_rate` (`avg(rate)` rounded to two decimal places), `geom_rate` (`avg(rate, arithmetic = FALSE)` rounded to two decimal places), and `above_3` (how many jurisdictions have `rate > 3`), sorted from highest `arith_rate` to lowest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conditionals-and-functions-9
+#| echo: false
+learnr2::question(
+  "Keep the fixed avg() in the working chunk and apply it to murders (with rate = total / population * 100000) grouped by region: report the number of jurisdictions n, arith_rate (avg(rate) rounded to two decimal places), geom_rate (avg(rate, arithmetic = FALSE) rounded to two decimal places), and above_3 (how many jurisdictions have rate > 3), sorted from highest arith_rate to lowest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditionals-and-functions-9-answer
+#| echo: true
+avg <- function(x, arithmetic = TRUE) {
+  if (arithmetic) mean(x) else exp(mean(log(x)))
+}
+
+murders |>
+  as_tibble() |>
+  mutate(rate = total / population * 100000) |>
+  summarize(
+    n = n(),
+    arith_rate = round(avg(rate), 2),
+    geom_rate = round(avg(rate, arithmetic = FALSE), 2),
+    above_3 = sum(rate > 3),
+    .by = region
+  ) |>
+  arrange(desc(arith_rate))
+```
+
+###
+
+The South's arithmetic average of `4.42` murders per 100,000 is more than double the West (`1.83`) and Northeast (`1.85`), and 12 of its 17 jurisdictions exceed 3 per 100,000 compared with just 7 across the other three regions combined. In every region the geometric mean sits `0.33` to `0.63` lower than the arithmetic mean (`3.79` vs. `4.42` in the South) because right-skewed outliers pull the arithmetic average upward.
+
+### Exercise 10
+
+Replace the summary table in the working chunk with a rough **ggplot2** dot plot of `murders` showing `rate` (per 100,000) on the x-axis, `region` on the y-axis, and points colored by a conditional group (`"Above 3"` when `rate > 3`, and `"3 or fewer"` otherwise). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: conditionals-and-functions-10
+#| echo: false
+learnr2::question(
+  "Replace the summary table in the working chunk with a rough ggplot2 dot plot of murders showing rate (per 100,000) on the x-axis, region on the y-axis, and points colored by a conditional group (\"Above 3\" when rate > 3, and \"3 or fewer\" otherwise). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditionals-and-functions-10-answer
+#| echo: true
+#| fig-alt: "Dot plot of 2010 gun-murder rates per 100,000 across the four US Census regions, colored by whether each jurisdiction is above 3 per 100,000 or at 3 or fewer. Most jurisdictions in the Northeast, North Central, and West cluster below 3, whereas most Southern jurisdictions sit above 3 with two extreme points near 8 and 16.5."
+murders |>
+  mutate(
+    rate = total / population * 100000,
+    rate_group = ifelse(rate > 3, "Above 3", "3 or fewer")
+  ) |>
+  ggplot(aes(x = rate, y = region, color = rate_group)) +
+  geom_point()
+```
+
+###
+
+Plotting all 51 jurisdictions reveals what the regional averages hid: almost every state outside the South clusters below 3 per 100,000, while two Southern jurisdictions near 8 and 16.5 stretch the horizontal axis far to the right. Ordering the regions by `avg()` and labeling those extreme points will make the comparison immediate.
+
+### Exercise 11
+
+Improve the plot. Order `region` on the y-axis by `avg(rate)`, add a dashed vertical line at `3` per 100,000, and use `ifelse()` to label any jurisdiction above `6` per 100,000 with its two-letter abbreviation (`abb`). Give the axes and legend clear labels, add a Title Case title, a subtitle stating the main takeaway, and a caption naming the data source and year, and apply `theme_minimal()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: conditionals-and-functions-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Order region on the y-axis by avg(rate), add a dashed vertical line at 3 per 100,000, and use ifelse() to label any jurisdiction above 6 per 100,000 with its two-letter abbreviation (abb). Give the axes and legend clear labels, add a Title Case title, a subtitle stating the main takeaway, and a caption naming the data source and year, and apply theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conditionals-and-functions-11-answer
+#| echo: true
+#| fig-alt: "Dot plot of 2010 US gun-murder rates per 100,000 by Census region ordered by mean rate, with a dashed vertical line at 3 per 100,000 and points colored by whether they exceed 3. Twelve of the 17 Southern jurisdictions exceed 3 per 100,000, led by labeled outliers LA at 7.74 and DC at 16.45."
+avg <- function(x, arithmetic = TRUE) {
+  if (arithmetic) mean(x) else exp(mean(log(x)))
+}
+
+murders |>
+  mutate(
+    rate = total / population * 100000,
+    region = fct_reorder(region, rate, .fun = avg),
+    rate_group = ifelse(rate > 3, "Above 3 per 100,000", "3 or fewer per 100,000"),
+    outlier_label = ifelse(rate > 6, abb, NA)
+  ) |>
+  ggplot(aes(x = rate, y = region, color = rate_group)) +
+  geom_vline(xintercept = 3, linetype = "dashed", color = "gray50") +
+  geom_point(size = 2.8, alpha = 0.8) +
+  geom_text(
+    aes(label = outlier_label),
+    nudge_y = 0.25,
+    size = 3.3,
+    na.rm = TRUE,
+    show.legend = FALSE
+  ) +
+  theme_minimal() +
+  labs(
+    title = "Gun-Murder Rates Across US Jurisdictions by Region",
+    subtitle = "Twelve of the 17 Southern jurisdictions exceed 3 per 100,000,\nled by the District of Columbia (16.45) and Louisiana (7.74)",
+    x = "Gun murders per 100,000 population",
+    y = "Region (ordered by average rate)",
+    color = "Rate tier",
+    caption = "Source: FBI Uniform Crime Reports, 2010 (dslabs package)"
+  )
+```
+
+###
+
+Setting `NA` in `ifelse(rate > 6, abb, NA)` lets `geom_text()` label only Louisiana (`LA`) and the District of Columbia (`DC`) while leaving the other 49 points uncluttered. Notice that DC is an all-urban federal district of 601,723 residents rather than a state, so comparing its per-capita rate directly against whole states mixes city-scale and state-scale populations.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Compare state murder rates with conditionals and custom functions
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: conditionals-and-functions-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Compare state murder rates with conditionals and custom functions In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9b4e2c1 (HEAD -> main, origin/main) Compare state murder rates with conditionals and custom functions
+4a8f1d0 Load tidyverse and dslabs
+1e3c7b9 Initial commit
+```
+
+###
+
+In general, functions in R are objects that we assign to names with `<-`, just like vectors or data frames. Passing `avg` directly to `fct_reorder()` worked because R functions can be handed as arguments to other functions.
+
+## Loops and functionals
+
+As projects load more packages and repeat calculations across many inputs, two new programming ideas become essential: *namespaces* to prevent function-name collisions, and *for-loops* or *functionals* to evaluate a calculation across a sequence of values. This topic checks Gauss's summation formulas over $n = 1, \dots, 25$ and then simulates the birthday paradox across group sizes $n = 1, \dots, 60$.
+
+### Exercise 1
+
+Start a new chunk that displays the first 6 entries of `search()` and returns a one-row tibble checking whether bare `filter` is `identical()` to `dplyr::filter` (`is_dplyr`) and to `stats::filter` (`is_stats`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loops-and-functionals-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk that displays the first 6 entries of search() and returns a one-row tibble checking whether bare filter is identical() to dplyr::filter (is_dplyr) and to stats::filter (is_stats). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loops-and-functionals-1-answer
+#| echo: true
+head(search(), 6)
+
+tibble(
+  is_dplyr = identical(filter, dplyr::filter),
+  is_stats = identical(filter, stats::filter)
+)
+```
+
+###
+
+Both **dplyr** and the base R **[stats](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/00Index.html)** package define a `filter()` function, and each lives in its own *namespace*. R searches namespaces in the order returned by `search()`, starting with `.GlobalEnv`, so having `package:dplyr` ahead of `package:stats` makes `filter` resolve to **dplyr** (`is_dplyr` is `TRUE` and `is_stats` is `FALSE`).
+
+### Exercise 2
+
+Replace the code in the working chunk to call both `filter()` functions explicitly with double colons (`::`): first use `dplyr::filter()` to keep the states in `murders` (as a tibble) with `total > 500`, and below it use `stats::filter()` with equal weights `rep(1 / 3, 3)` to compute a 3-point moving average of `1:7`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loops-and-functionals-2
+#| echo: false
+learnr2::question(
+  "Replace the code in the working chunk to call both filter() functions explicitly with double colons (::): first use dplyr::filter() to keep the states in murders (as a tibble) with total > 500, and below it use stats::filter() with equal weights rep(1 / 3, 3) to compute a 3-point moving average of 1:7. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loops-and-functionals-2-answer
+#| echo: true
+dplyr::filter(murders, total > 500) |>
+  as_tibble()
+
+stats::filter(1:7, rep(1 / 3, 3))
+```
+
+###
+
+You can force the use of a specific namespace with double colons (`::`), which also lets you call a function from an installed package without loading the entire package. Here `dplyr::filter()` subsets `murders` to the 4 most populous states exceeding 500 gun murders (California with 1,257, Texas with 805, Florida with 669, and New York with 517), whereas `stats::filter()` smooths `1:7` into the moving averages `2, 3, 4, 5, 6` with `NA` at both ends.
+
+### Exercise 3
+
+Replace the code in the working chunk to define `compute_s_n(n)` returning the sum of the integers `1:n`, and return a one-row tibble evaluating it at `n = 10` (`s_10`), `n = 100` (`s_100`), and `n = 5000` (`s_5000`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loops-and-functionals-3
+#| echo: false
+learnr2::question(
+  "Replace the code in the working chunk to define compute_s_n(n) returning the sum of the integers 1:n, and return a one-row tibble evaluating it at n = 10 (s_10), n = 100 (s_100), and n = 5000 (s_5000). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loops-and-functionals-3-answer
+#| echo: true
+compute_s_n <- function(n) {
+  sum(1:n)
+}
+
+tibble(
+  s_10 = compute_s_n(10),
+  s_100 = compute_s_n(100),
+  s_5000 = compute_s_n(5000)
+)
+```
+
+###
+
+The formula for the sum of the series $1 + 2 + \dots + n$ is $S_n = n(n + 1) / 2$, famously connected to Carl Friedrich Gauss summing `1` through `100` to `5,050`. Calling `compute_s_n()` gives `55`, `5,050`, and `12,502,500`, and we can check whether $n(n + 1) / 2$ holds across an entire range of $n$ without writing 25 separate lines of code.
+
+### Exercise 4
+
+Keep `compute_s_n()` in the working chunk, create an empty numeric vector `s_n` of length `25` using `vector("numeric", length = 25)`, and use a `for`-loop over `n` in `1:25` to store `compute_s_n(n)` in `s_n[n]`. Print `s_n`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loops-and-functionals-4
+#| echo: false
+learnr2::question(
+  "Keep compute_s_n() in the working chunk, create an empty numeric vector s_n of length 25 using vector(\"numeric\", length = 25), and use a for-loop over n in 1:25 to store compute_s_n(n) in s_n[n]. Print s_n. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loops-and-functionals-4-answer
+#| echo: true
+compute_s_n <- function(n) {
+  sum(1:n)
+}
+
+m <- 25
+s_n <- vector("numeric", length = m)
+for (n in 1:m) {
+  s_n[n] <- compute_s_n(n)
+}
+
+s_n
+```
+
+###
+
+For-loops let us define the range that our variable takes, then change the value and evaluate an expression in each iteration as we loop. In each step from `n = 1` to `n = 25`, storing `compute_s_n(n)` in `s_n[n]` builds the sequence of triangular numbers from `1`, `3`, and `6` up to `300` and `325`.
+
+### Exercise 5
+
+Replace the `for`-loop in the working chunk by applying `compute_s_n` across `n <- 1:25` with `sapply()`, compute Gauss's formula `formula_n <- n * (n + 1) / 2` with vectorized arithmetic, and return a one-row tibble showing `s_n[25]` (`s_25`), `max(abs(s_n - formula_n))` (`max_diff`), and `identical(as.numeric(s_n), formula_n)` (`matches_formula`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loops-and-functionals-5
+#| echo: false
+learnr2::question(
+  "Replace the for-loop in the working chunk by applying compute_s_n across n <- 1:25 with sapply(), compute Gauss's formula formula_n <- n * (n + 1) / 2 with vectorized arithmetic, and return a one-row tibble showing s_n[25] (s_25), max(abs(s_n - formula_n)) (max_diff), and identical(as.numeric(s_n), formula_n) (matches_formula). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loops-and-functionals-5-answer
+#| echo: true
+compute_s_n <- function(n) {
+  sum(1:n)
+}
+
+n <- 1:25
+s_n <- sapply(n, compute_s_n)
+formula_n <- n * (n + 1) / 2
+
+tibble(
+  s_25 = s_n[25],
+  max_diff = max(abs(s_n - formula_n)),
+  matches_formula = identical(as.numeric(s_n), formula_n)
+)
+```
+
+###
+
+In R, *vectorization* is preferred over for-loops because it results in shorter and clearer code, and *functionals* like `sapply()` perform element-wise operations on a function like `compute_s_n()` that expects a single number (`1:n` cannot take a vector directly). Across all 25 integers, `sapply(n, compute_s_n)` reaches `325` at `n = 25` and matches `n * (n + 1) / 2` with `max_diff` equal to `0`.
+
+### Exercise 6
+
+Replace the code in the working chunk to check the chapter's sum-of-squares formula: define `compute_sq_n(n)` returning $1^2 + 2^2 + \dots + n^2$, evaluate it across `n <- 1:25` with `sapply()`, compare it against `n * (n + 1) * (2 * n + 1) / 6`, and return a one-row tibble with the sum at `n = 10` (`sq_10`), the sum at `n = 25` (`sq_25`), and the maximum absolute difference across all 25 values (`max_diff`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loops-and-functionals-6
+#| echo: false
+learnr2::question(
+  "Replace the code in the working chunk to check the chapter's sum-of-squares formula: define compute_sq_n(n) returning 1^2 + 2^2 + ... + n^2, evaluate it across n <- 1:25 with sapply(), compare it against n * (n + 1) * (2 * n + 1) / 6, and return a one-row tibble with the sum at n = 10 (sq_10), the sum at n = 25 (sq_25), and the maximum absolute difference across all 25 values (max_diff). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loops-and-functionals-6-answer
+#| echo: true
+compute_sq_n <- function(n) {
+  sum((1:n)^2)
+}
+
+n <- 1:25
+sq_n <- sapply(n, compute_sq_n)
+formula_sq <- n * (n + 1) * (2 * n + 1) / 6
+
+tibble(
+  sq_10 = sq_n[10],
+  sq_25 = sq_n[25],
+  max_diff = max(abs(sq_n - formula_sq))
+)
+```
+
+###
+
+Other base R functionals include `lapply()`, `vapply()`, `apply()`, and `replicate()`, while **[purrr](https://purrr.tidyverse.org/)** in the **tidyverse** provides type-stable functionals such as `map_dbl()`. Evaluating `compute_sq_n()` with `sapply()` yields `385` at `n = 10` and `5,525` at `n = 25`, confirming the cubic formula $n(n + 1)(2n + 1) / 6$ with `max_diff` equal to `0`.
+
+### Exercise 7
+
+Now turn to the birthday paradox: what is the chance that at least two people in a room of size `n` share a birthday? Replace the code in the working chunk to set `set.seed(1)`, define `same_birthday(n)` to sample `n` integers from `1:365` with replacement and return `TRUE` if `any()` are `duplicated()`, and use `replicate()` to run `same_birthday(23)` `10` times. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loops-and-functionals-7
+#| echo: false
+learnr2::question(
+  "Now turn to the birthday paradox: what is the chance that at least two people in a room of size n share a birthday? Replace the code in the working chunk to set set.seed(1), define same_birthday(n) to sample n integers from 1:365 with replacement and return TRUE if any() are duplicated(), and use replicate() to run same_birthday(23) 10 times. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loops-and-functionals-7-answer
+#| echo: true
+set.seed(1)
+
+same_birthday <- function(n) {
+  bdays <- sample(1:365, n, replace = TRUE)
+  any(duplicated(bdays))
+}
+
+replicate(10, same_birthday(23))
+```
+
+###
+
+While `sapply()` passes each element of an input vector to a function, the functional `replicate()` repeats a random expression a fixed number of times to run Monte Carlo trials. With `set.seed(1)`, 4 of these 10 simulated 23-person rooms contain a shared birthday (`TRUE`) and 6 do not (`FALSE`), showing that we need hundreds of simulated rooms to estimate the collision probability accurately.
+
+### Exercise 8
+
+Keep `set.seed(1)` and `same_birthday()` in the working chunk, define `compute_prob(n, B = 500)` to return the `mean()` of `B` simulated rooms of size `n`, and use `sapply()` to evaluate `compute_prob` across `group_sizes <- c(5, 10, 20, 23, 30, 40, 50, 60)`, returning a tibble of `n` and `sim_prob` rounded to three decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loops-and-functionals-8
+#| echo: false
+learnr2::question(
+  "Keep set.seed(1) and same_birthday() in the working chunk, define compute_prob(n, B = 500) to return the mean() of B simulated rooms of size n, and use sapply() to evaluate compute_prob across group_sizes <- c(5, 10, 20, 23, 30, 40, 50, 60), returning a tibble of n and sim_prob rounded to three decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loops-and-functionals-8-answer
+#| echo: true
+set.seed(1)
+
+same_birthday <- function(n) {
+  bdays <- sample(1:365, n, replace = TRUE)
+  any(duplicated(bdays))
+}
+
+compute_prob <- function(n, B = 500) {
+  mean(replicate(B, same_birthday(n)))
+}
+
+group_sizes <- c(5, 10, 20, 23, 30, 40, 50, 60)
+
+tibble(
+  n = group_sizes,
+  sim_prob = round(sapply(group_sizes, compute_prob), 3)
+)
+```
+
+###
+
+Because R coerces `TRUE` to `1` and `FALSE` to `0` inside `mean()`, averaging `replicate()` outputs estimates the event's probability directly. Intuition suggests half of 365 days would be needed for a 50% chance, yet `sim_prob` already reaches `0.504` at `n = 23`, climbs to `0.966` at `n = 50`, and hits `0.992` at `n = 60`.
+
+### Exercise 9
+
+Add a function `exact_prob(n)` to the working chunk that computes the theoretical birthday-collision probability as `1 - prod((365:(365 - n + 1)) / 365)`. With `set.seed(1)`, build `bday_probs` for `n = 1:60` containing `sim_prob` (`B = 500`) and `exact_prob` (both rounded to three decimal places), and display the rows for `n` from `20` to `25`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loops-and-functionals-9
+#| echo: false
+learnr2::question(
+  "Add a function exact_prob(n) to the working chunk that computes the theoretical birthday-collision probability as 1 - prod((365:(365 - n + 1)) / 365). With set.seed(1), build bday_probs for n = 1:60 containing sim_prob (B = 500) and exact_prob (both rounded to three decimal places), and display the rows for n from 20 to 25. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loops-and-functionals-9-answer
+#| echo: true
+set.seed(1)
+
+same_birthday <- function(n) {
+  bdays <- sample(1:365, n, replace = TRUE)
+  any(duplicated(bdays))
+}
+
+compute_prob <- function(n, B = 500) {
+  mean(replicate(B, same_birthday(n)))
+}
+
+exact_prob <- function(n) {
+  1 - prod((365:(365 - n + 1)) / 365)
+}
+
+bday_probs <- tibble(
+  n = 1:60,
+  sim_prob = round(sapply(1:60, compute_prob), 3),
+  exact_prob = round(sapply(1:60, exact_prob), 3)
+)
+
+bday_probs |>
+  filter(n %in% 20:25)
+```
+
+###
+
+Multiplying `(365:(365 - n + 1)) / 365` gives the probability that all `n` birthdays are distinct, so subtracting from `1` yields the exact chance of at least one collision. Both estimates cross 50% right between `n = 22` (`0.476` exact, `0.498` simulated) and `n = 23` (`0.507` exact, `0.504` simulated), because 23 people create $23 \times 22 / 2 = 253$ distinct pairs of birthdays.
+
+### Exercise 10
+
+Replace the `filter()` display at the bottom of the working chunk with a one-row summary of `bday_probs` (computed without pre-rounding) reporting the smallest `n` with `exact_prob >= 0.5` (`n_half`), the smallest `n` with `exact_prob >= 0.99` (`n_99`), and `max(abs(sim_prob - exact_prob))` rounded to three decimal places (`max_error`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: loops-and-functionals-10
+#| echo: false
+learnr2::question(
+  "Replace the filter() display at the bottom of the working chunk with a one-row summary of bday_probs (computed without pre-rounding) reporting the smallest n with exact_prob >= 0.5 (n_half), the smallest n with exact_prob >= 0.99 (n_99), and max(abs(sim_prob - exact_prob)) rounded to three decimal places (max_error). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loops-and-functionals-10-answer
+#| echo: true
+set.seed(1)
+
+same_birthday <- function(n) {
+  bdays <- sample(1:365, n, replace = TRUE)
+  any(duplicated(bdays))
+}
+
+compute_prob <- function(n, B = 500) {
+  mean(replicate(B, same_birthday(n)))
+}
+
+exact_prob <- function(n) {
+  1 - prod((365:(365 - n + 1)) / 365)
+}
+
+tibble(
+  n = 1:60,
+  sim_prob = sapply(1:60, compute_prob),
+  exact_prob = sapply(1:60, exact_prob)
+) |>
+  summarize(
+    n_half = min(n[exact_prob >= 0.5]),
+    n_99 = min(n[exact_prob >= 0.99]),
+    max_error = round(max(abs(sim_prob - exact_prob)), 3)
+  )
+```
+
+###
+
+By `n = 57` (`n_99`), a shared birthday is more than 99% certain even though 57 people span fewer than a sixth of the 365 days in a non-leap year. Across all 60 group sizes, simulating 500 rooms per group tracks the exact formula within `0.047` (4.7 percentage points) everywhere.
+
+### Exercise 11
+
+Replace the summary at the bottom of the working chunk with a rough **ggplot2** plot of the `n = 1:60` birthday-paradox tibble showing `n` on the x-axis, `sim_prob` as points, and `exact_prob` as a continuous curve. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: loops-and-functionals-11
+#| echo: false
+learnr2::question(
+  "Replace the summary at the bottom of the working chunk with a rough ggplot2 plot of the n = 1:60 birthday-paradox tibble showing n on the x-axis, sim_prob as points, and exact_prob as a continuous curve. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loops-and-functionals-11-answer
+#| echo: true
+#| fig-alt: "Scatter and line plot of shared-birthday probability across group sizes from 1 to 60 people, with Monte Carlo simulated probabilities as points lying tightly along the S-shaped exact theoretical probability curve from 0 at n = 1 to nearly 1 at n = 60."
+set.seed(1)
+
+same_birthday <- function(n) {
+  bdays <- sample(1:365, n, replace = TRUE)
+  any(duplicated(bdays))
+}
+
+compute_prob <- function(n, B = 500) {
+  mean(replicate(B, same_birthday(n)))
+}
+
+exact_prob <- function(n) {
+  1 - prod((365:(365 - n + 1)) / 365)
+}
+
+tibble(
+  n = 1:60,
+  sim_prob = sapply(1:60, compute_prob),
+  exact_prob = sapply(1:60, exact_prob)
+) |>
+  ggplot(aes(x = n)) +
+  geom_point(aes(y = sim_prob)) +
+  geom_line(aes(y = exact_prob))
+```
+
+###
+
+Overlaying Monte Carlo points on an analytical curve checks both calculations at once: every simulated point hugs the S-shaped curve from `0` at `n = 1` up to nearly `1` by `n = 60`. Note one modeling simplification shared by both curves: real-world birthdays are slightly uneven across seasons and include February 29, which nudges true collision probabilities marginally higher than the uniform 365-day model.
+
+### Exercise 12
+
+Improve the plot. Format the y-axis as percentages with `scales::label_percent()`, add dashed reference lines at `0.5` on the y-axis and `23` on the x-axis, map color so the legend distinguishes `"Exact formula"` from `"Monte Carlo (500 rooms)"`, label both axes clearly, add a Title Case title, a subtitle stating the main takeaway, and a caption noting the simulation size and uniform 365-day model, and apply `theme_minimal()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: loops-and-functionals-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Format the y-axis as percentages with scales::label_percent(), add dashed reference lines at 0.5 on the y-axis and 23 on the x-axis, map color so the legend distinguishes \"Exact formula\" from \"Monte Carlo (500 rooms)\", label both axes clearly, add a Title Case title, a subtitle stating the main takeaway, and a caption noting the simulation size and uniform 365-day model, and apply theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: loops-and-functionals-12-answer
+#| echo: true
+#| fig-alt: "Line and point chart of shared-birthday probability formatted from 0% to 100% across group sizes 1 to 60, with dashed reference lines intersecting at 23 people and 50%. Both the exact formula line and the 500-room Monte Carlo points cross 50% at 23 people and exceed 99% by 57 people."
+set.seed(1)
+
+same_birthday <- function(n) {
+  bdays <- sample(1:365, n, replace = TRUE)
+  any(duplicated(bdays))
+}
+
+compute_prob <- function(n, B = 500) {
+  mean(replicate(B, same_birthday(n)))
+}
+
+exact_prob <- function(n) {
+  1 - prod((365:(365 - n + 1)) / 365)
+}
+
+tibble(
+  n = 1:60,
+  Simulated = sapply(1:60, compute_prob),
+  Exact = sapply(1:60, exact_prob)
+) |>
+  ggplot(aes(x = n)) +
+  geom_hline(yintercept = 0.5, linetype = "dashed", color = "gray50") +
+  geom_vline(xintercept = 23, linetype = "dashed", color = "gray50") +
+  geom_line(aes(y = Exact, color = "Exact formula"), linewidth = 0.9) +
+  geom_point(
+    aes(y = Simulated, color = "Monte Carlo (500 rooms)"),
+    size = 1.8,
+    alpha = 0.85
+  ) +
+  scale_y_continuous(labels = scales::label_percent()) +
+  theme_minimal() +
+  labs(
+    title = "Shared-Birthday Probability by Group Size",
+    subtitle = "Simulated and exact probabilities cross 50% at just 23 people\nand exceed 99% by 57 people",
+    x = "Number of people in room",
+    y = "Probability of at least one shared birthday",
+    color = "Method",
+    caption = "Source: Monte Carlo simulation (500 trials per group size) and 365-day uniform model"
+  )
+```
+
+###
+
+Calling `scales::label_percent()` with `::` formats proportions from `0` to `1` as `0%` to `100%` without attaching the entire **[scales](https://scales.r-lib.org/)** package or rescaling the underlying numbers. Together, custom functions and functionals like `sapply()` and `replicate()` replace dozens of repetitive loops with a concise pipeline you can inspect and verify at a glance.
+
+## Summary
+
+This tutorial covered [Chapter 3: Programming basics](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/programming-basics.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how to write conditional expressions, custom functions, explicit package namespaces, for-loops, and vectorized functionals in R, applying them to datasets from **dslabs** and visualizing the results with **ggplot2**.
+
+For a deeper look at how R packages manage namespaces and function exports, read the dependencies and namespaces chapters of [*R Packages* (2nd edition)](https://r-pkgs.org/dependencies-mindset-background.html) by Hadley Wickham and Jennifer Bryan. For writing vector, data-frame, and plot functions in **tidyverse** workflows, see [Chapter 25: Functions](https://r4ds.hadley.nz/functions.html) of *R for Data Science* (2nd edition).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/programming-basics/blob/main/analysis.qmd
+```
+
+###
+
+Several other base R functions are widely used for programming beyond this chapter, including `split()`, `cut()`, `do.call()`, and `Reduce()`. Learning what each one does helps you read and audit compact R code generated by AI or package authors.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/programming-basics/
+```
+
+###
+
+Because R's workspace sits first in `search()` (`.GlobalEnv`), naming a custom variable or function after a common base function like `c` or `mean` can shadow what later code expects. Keeping helper names descriptive, such as `compute_s_n()` and `exact_prob()`, avoids collisions across your analysis.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "programming-basics")
+```

@@ -1,0 +1,1375 @@
+---
+title: "String Processing"
+subtitle: "Cleaning messy self-reported student heights with regular expressions, and parsing PDF text to audit research funding rates by gender."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 16
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 16: String processing](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/string-processing.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how to parse formatted numbers and standardize messy self-reported student heights using regular expressions in **[stringr](https://stringr.tidyverse.org/)**, and how to split, trim, and reshape raw PDF text to compare research funding success rates by gender across scientific disciplines.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `string-processing`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"String Processing"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named string-processing. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"String Processing\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+One of the most common data wrangling challenges involves extracting numeric data contained in character strings and converting them into the numeric representations required to make plots, compute summaries, or fit models in R. Saving your string-cleaning rules in `analysis.qmd` automates transformations that would be slow and error-prone to perform by hand.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[dslabs](https://cran.r-project.org/package=dslabs)**, with `#| message: false` so the startup messages stay out of the rendered page. Install either one if you do not have it. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and dslabs, with #| message: false so the startup messages stay out of the rendered page. Install either one if you do not have it. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+```
+
+###
+
+Loading **tidyverse** attaches **stringr**, which provides consistent, user-friendly wrappers around **[stringi](https://stringi.gagolewski.com/)** in which every string function starts with `str_` and takes the character vector being processed as its first argument for clean piping. It also attaches **[readr](https://readr.tidyverse.org/)**, **[dplyr](https://dplyr.tidyverse.org/)**, **[tidyr](https://tidyr.tidyverse.org/)**, **[forcats](https://forcats.tidyverse.org/)**, and **[ggplot2](https://ggplot2.tidyverse.org/)** alongside the raw case-study datasets shipped in **dslabs**.
+
+## Regular expressions and self-reported heights
+
+String processing tasks divide into detecting, locating, extracting, or replacing patterns in character vectors. This topic starts with comma-formatted counts from US state murder tables and then builds a *regular expression* (*regex*) pipeline to rescue hundreds of messy student height entries in `reported_heights` from **dslabs** before comparing the raw and cleaned distributions.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that takes the first six rows of `murders`, formats `population` and `total` as comma-separated character strings to mimic raw text scraped from a web table, flags whether each formatted murder total contains a comma, and parses both text columns back into clean numeric columns alongside `state`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that takes the first six rows of murders, formats population and total as comma-separated character strings to mimic raw text scraped from a web table, flags whether each formatted murder total contains a comma, and parses both text columns back into clean numeric columns alongside state. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-1-answer
+#| echo: true
+as_tibble(murders) |>
+  slice_head(n = 6) |>
+  transmute(
+    state,
+    pop_raw = scales::label_comma()(population),
+    total_raw = scales::label_comma()(total),
+    total_has_comma = str_detect(total_raw, ","),
+    population = parse_number(pop_raw),
+    total = parse_number(total_raw)
+  )
+```
+
+###
+
+Technically any literal string such as `","` is already a regular expression, and among the first six states formatted with **[scales](https://scales.r-lib.org/)**, only California's `"1,257"` gun murders contains a comma while all six populations exceed 700,000 and carry commas. Dedicated number parsers in **readr** strip grouping commas and recover `37253956` and `1257` cleanly, whereas direct numeric coercion in base R turns any comma-containing string into `NA`.
+
+### Exercise 2
+
+Replace the code in your working chunk so that it converts `reported_heights` to a tibble, adds a column coercing `height` to numeric with warnings suppressed, and summarizes the total number of submissions, the count of missing numeric values, the count below 50 inches, the count above 84 inches, and the total count of problematic entries (missing, below 50, or above 84). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-2
+#| echo: false
+learnr2::question(
+  "Replace the code in your working chunk so that it converts reported_heights to a tibble, adds a column coercing height to numeric with warnings suppressed, and summarizes the total number of submissions, the count of missing numeric values, the count below 50 inches, the count above 84 inches, and the total count of problematic entries (missing, below 50, or above 84). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-2-answer
+#| echo: true
+as_tibble(reported_heights) |>
+  mutate(inches = suppressWarnings(as.numeric(height))) |>
+  summarize(
+    submissions = n(),
+    na_count = sum(is.na(inches)),
+    below_50 = sum(inches < 50, na.rm = TRUE),
+    above_84 = sum(inches > 84, na.rm = TRUE),
+    problem_total = sum(is.na(inches) | inches < 50 | inches > 84)
+  )
+```
+
+###
+
+These heights were collected through a web form that asked students for height in inches as a number, yet non-numeric text forced the entire `height` column of 1,095 submissions to be stored as a character vector. Direct numeric conversion produces 81 `NA`s alongside 102 entries below 50 inches and 109 entries above 84 inches, leaving 292 problematic rows outside the 50-to-84-inch band that covers 99.9999% of adults.
+
+### Exercise 3
+
+Replace the code in that chunk so that it filters `reported_heights` to rows where numeric coercion of `height` produces `NA` (with warnings suppressed) and displays the first 10 rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it filters reported_heights to rows where numeric coercion of height produces NA (with warnings suppressed) and displays the first 10 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-3-answer
+#| echo: true
+as_tibble(reported_heights) |>
+  mutate(new_height = suppressWarnings(as.numeric(height))) |>
+  filter(is.na(new_height)) |>
+  slice_head(n = 10)
+```
+
+###
+
+Some students did not report their heights in inches as requested, entering convertible formats such as `5' 4"`, `165cm`, `5 feet and 8.11 inches`, and `5'9''` alongside jokes like `>9000`. Notice how R displays double quotes inside strings escaped with a backslash (`\"`), because an unescaped `"` inside double quotes would close the string early.
+
+### Exercise 4
+
+Replace the code in that chunk so that it isolates all 292 problematic `height` strings (where numeric coercion is `NA`, below 50, or above 84) and returns the character vector of entries that contain `"cm"`, `"inches"`, or two single quotes `"''"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it isolates all 292 problematic height strings (where numeric coercion is NA, below 50, or above 84) and returns the character vector of entries that contain \"cm\", \"inches\", or two single quotes \"''\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-4-answer
+#| echo: true
+reported_heights |>
+  mutate(inches = suppressWarnings(as.numeric(height))) |>
+  filter(is.na(inches) | inches < 50 | inches > 84) |>
+  pull(height) |>
+  str_subset("cm|inches|''")
+```
+
+###
+
+The main feature that distinguishes the regex language from plain strings is special characters with meanings, starting with `|`, which means *or*. Combining all three targets into `"cm|inches|''"` surfaces 20 strings in one pass: 2 labeled in centimeters (`"165cm"` and `"170 cm"`), 6 spelling out `"inches"` (including `"Five foot eight inches"`), and 12 typing two single quotes `''` in place of `"`.
+
+### Exercise 5
+
+Replace the code in that chunk so that, across all 292 problematic `height` strings, it summarizes how many match a strict `x'y"` pattern (start of string, one digit 4 through 7, `'`, one or two digits, `"`, end of string) versus how many match an anchored `x'y` pattern with optional spaces around `'` after replacing `"feet"`, `"ft"`, or `"foot"` with `'` and removing `"inches"`, `"in"`, `"''"`, and `"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, across all 292 problematic height strings, it summarizes how many match a strict x'y\" pattern (start of string, one digit 4 through 7, ', one or two digits, \", end of string) versus how many match an anchored x'y pattern with optional spaces around ' after replacing \"feet\", \"ft\", or \"foot\" with ' and removing \"inches\", \"in\", \"''\", and \". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-5-answer
+#| echo: true
+as_tibble(reported_heights) |>
+  mutate(inches = suppressWarnings(as.numeric(height))) |>
+  filter(is.na(inches) | inches < 50 | inches > 84) |>
+  summarize(
+    strict_matches = sum(str_detect(height, "^[4-7]'\\d{1,2}\"$")),
+    standardized_matches = height |>
+      str_replace("feet|ft|foot", "'") |>
+      str_remove_all("inches|in|''|\"") |>
+      str_detect("^[4-7]\\s*'\\s*\\d{1,2}$") |>
+      sum()
+  )
+```
+
+###
+
+Anchors `^` and `$` pin a match to the start and end of the string, the character class `[4-7]` matches one character from 4 to 7, the bounded quantifier `\\d{1,2}` requires one or two digits, and the unbounded quantifier `\\s*` permits zero or more spaces without requiring them. Standardizing unit words and inches symbols first boosts matches nearly fourfold, from 14 strict `x'y"` entries to 53 standardized `x'y` entries.
+
+### Exercise 6
+
+Replace the code in that chunk so that, among the 292 problematic `height` strings, it keeps rows matching a single digit 4 through 7 separated from zero or more digits by a comma, period, or space (allowing optional spaces around the separator), and displays the first 10 rows with the original string, the extracted feet group, the extracted inches group, and the rewritten `feet'inches` string. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, among the 292 problematic height strings, it keeps rows matching a single digit 4 through 7 separated from zero or more digits by a comma, period, or space (allowing optional spaces around the separator), and displays the first 10 rows with the original string, the extracted feet group, the extracted inches group, and the rewritten feet'inches string. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-6-answer
+#| echo: true
+group_pattern <- "^([4-7])\\s*[,\\.\\s+]\\s*(\\d*)$"
+
+as_tibble(reported_heights) |>
+  mutate(inches_num = suppressWarnings(as.numeric(height))) |>
+  filter(is.na(inches_num) | inches_num < 50 | inches_num > 84) |>
+  filter(str_detect(height, group_pattern)) |>
+  slice_head(n = 10) |>
+  transmute(
+    original = height,
+    feet = str_match(height, group_pattern)[, 2],
+    inches = str_match(height, group_pattern)[, 3],
+    standardized = str_replace(height, group_pattern, "\\1'\\2")
+  )
+```
+
+###
+
+Parentheses define *groups* that capture sub-parts of a regex match so backreferences `\\1` and `\\2` can reassemble `"5,3"` and `"6,8"` into `"5'3"` and `"6'8"`. Blindly stripping all spaces across the dataset would corrupt `"6 1"` into `"61"` inches instead of 73 inches, and anchoring the first group to `[4-7]` prevents valid decimal heights like `"70.5"` from turning into `"70'5"`, though `"5.25"` becoming `"5'25"` shows why inches above 12 must still be rejected later.
+
+### Exercise 7
+
+Replace the code in that chunk so that it isolates `height` entries in `reported_heights` that are neither plausible inches (50 to 84) nor plausible centimeters (50 to 84 after dividing by 2.54), applies the feet/inches replacements and group standardization from the previous two exercises, and prints the first 18 unique strings that still fail to match `^[4-7]\s*'\s*\d{1,2}$`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it isolates height entries in reported_heights that are neither plausible inches (50 to 84) nor plausible centimeters (50 to 84 after dividing by 2.54), applies the feet/inches replacements and group standardization from the previous two exercises, and prints the first 18 unique strings that still fail to match ^[4-7]\\s*'\\s*\\d{1,2}$. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-7-answer
+#| echo: true
+as_tibble(reported_heights) |>
+  mutate(num = suppressWarnings(as.numeric(height))) |>
+  filter(is.na(num) | !(between(num, 50, 84) | between(num / 2.54, 50, 84))) |>
+  pull(height) |>
+  str_replace("feet|foot|ft", "'") |>
+  str_remove_all("inches|in|''|\"") |>
+  str_replace("^([4-7])\\s*[,\\.\\s+]\\s*(\\d*)$", "\\1'\\2") |>
+  keep(~ !str_detect(.x, "^[4-7]\\s*'\\s*\\d{1,2}$")) |>
+  unique() |>
+  head(18)
+```
+
+###
+
+Trial and error is standard when refining regular expressions, and inspecting the remaining misses reveals four more recoverable formats: exact whole feet with no inches (`"6"`, `"5"`, and `"6'"`), `"cm"` labels (`"165cm"`), spelled-out words (`"Five ' eight "` and `"5 ' and 8.11 "`), and heights in meters with European commas (`"1,70"`). Entries such as `">9000"`, `"11111"`, `"2'33"`, and `"612"` have no valid height interpretation and belong as `NA`.
+
+### Exercise 8
+
+Replace the code in that chunk so that it cleans all 1,095 rows of `reported_heights` — removing unit words (`"inches"`, `"in"`, `"''"`, `"\""`, `"cm"`, `"and"`), trimming whitespace, lowercasing, replacing number words `"zero"` through `"eleven"` with digits, standardizing feet/inches, whole-foot `5`/`6`, and European meter commas, extracting `feet` and `inches` when `' ` is present, and converting inches, centimeters, meters, or `12 * feet + inches` (when `inches <= 12`) into plausible heights between 50 and 84 inches — and summarizes total submissions, raw valid inches, cleaned valid inches, newly recovered rows, and remaining `NA`s. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it cleans all 1,095 rows of reported_heights -- removing unit words (\"inches\", \"in\", \"''\", \"\\\"\", \"cm\", \"and\"), trimming whitespace, lowercasing, replacing number words \"zero\" through \"eleven\" with digits, standardizing feet/inches, whole-foot 5/6, and European meter commas, extracting feet and inches when ' is present, and converting inches, centimeters, meters, or 12 * feet + inches (when inches <= 12) into plausible heights between 50 and 84 inches -- and summarizes total submissions, raw valid inches, cleaned valid inches, newly recovered rows, and remaining NAs. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-8-answer
+#| echo: true
+word_nums <- c(
+  "zero" = "0", "one" = "1", "two" = "2", "three" = "3",
+  "four" = "4", "five" = "5", "six" = "6", "seven" = "7",
+  "eight" = "8", "nine" = "9", "ten" = "10", "eleven" = "11"
+)
+
+as_tibble(reported_heights) |>
+  mutate(
+    raw = suppressWarnings(as.numeric(height)),
+    cleaned = height |>
+      str_remove_all("inches|in|''|\"|cm|and") |>
+      str_trim() |>
+      str_to_lower() |>
+      str_replace_all(word_nums) |>
+      str_replace("feet|foot|ft", "'") |>
+      str_replace("^([4-7])\\s*[,\\.\\s+]\\s*(\\d*)$", "\\1'\\2") |>
+      str_replace("^([56])'?$", "\\1'0") |>
+      str_replace("^([12])\\s*,\\s*(\\d*)$", "\\1.\\2")
+  ) |>
+  separate_wider_regex(
+    cleaned,
+    patterns = c(feet = "[4-7](?=\\s*'\\s*)", "\\s*'\\s*", inches = "\\d+\\.?\\d*"),
+    too_few = "align_start",
+    cols_remove = FALSE
+  ) |>
+  mutate(
+    across(c(cleaned, feet, inches), ~ suppressWarnings(as.numeric(.x))),
+    guess = 12 * feet + inches,
+    cleaned = case_when(
+      between(cleaned, 50, 84) ~ cleaned,
+      between(cleaned / 2.54, 50, 84) ~ cleaned / 2.54,
+      between(cleaned * 100 / 2.54, 50, 84) ~ cleaned * 100 / 2.54,
+      inches <= 12 & between(guess, 50, 84) ~ guess,
+      .default = NA_real_
+    )
+  ) |>
+  summarize(
+    submissions = n(),
+    raw_valid = sum(between(raw, 50, 84), na.rm = TRUE),
+    cleaned_valid = sum(!is.na(cleaned)),
+    recovered = cleaned_valid - raw_valid,
+    remaining_na = sum(is.na(cleaned))
+  )
+```
+
+###
+
+Lowering case before word replacement lets one rule match both `"Five"` and `"five"`, and the *lookahead* `(?=\\s*'\\s*)` inside **tidyr**'s regex separator ensures a digit is extracted as `feet` only when an apostrophe follows it without consuming that apostrophe. Together these rules rescue 248 student submissions — lifting usable heights from 803 to 1,051 out of 1,095 — while leaving only 44 genuinely unfixable entries as `NA`.
+
+### Exercise 9
+
+Replace the code in that chunk so that, using your cleaned heights pipeline, it displays the six shortest cleaned heights alongside each student's `sex` and `original` reported string. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, using your cleaned heights pipeline, it displays the six shortest cleaned heights alongside each student's sex and original reported string. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-9-answer
+#| echo: true
+word_nums <- c(
+  "zero" = "0", "one" = "1", "two" = "2", "three" = "3",
+  "four" = "4", "five" = "5", "six" = "6", "seven" = "7",
+  "eight" = "8", "nine" = "9", "ten" = "10", "eleven" = "11"
+)
+
+as_tibble(reported_heights) |>
+  mutate(
+    original = height,
+    cleaned = height |>
+      str_remove_all("inches|in|''|\"|cm|and") |>
+      str_trim() |>
+      str_to_lower() |>
+      str_replace_all(word_nums) |>
+      str_replace("feet|foot|ft", "'") |>
+      str_replace("^([4-7])\\s*[,\\.\\s+]\\s*(\\d*)$", "\\1'\\2") |>
+      str_replace("^([56])'?$", "\\1'0") |>
+      str_replace("^([12])\\s*,\\s*(\\d*)$", "\\1.\\2")
+  ) |>
+  separate_wider_regex(
+    cleaned,
+    patterns = c(feet = "[4-7](?=\\s*'\\s*)", "\\s*'\\s*", inches = "\\d+\\.?\\d*"),
+    too_few = "align_start",
+    cols_remove = FALSE
+  ) |>
+  mutate(
+    across(c(cleaned, feet, inches), ~ suppressWarnings(as.numeric(.x))),
+    guess = 12 * feet + inches,
+    cleaned = case_when(
+      between(cleaned, 50, 84) ~ cleaned,
+      between(cleaned / 2.54, 50, 84) ~ cleaned / 2.54,
+      between(cleaned * 100 / 2.54, 50, 84) ~ cleaned * 100 / 2.54,
+      inches <= 12 & between(guess, 50, 84) ~ guess,
+      .default = NA_real_
+    )
+  ) |>
+  filter(!is.na(cleaned)) |>
+  arrange(cleaned) |>
+  select(sex, original, cleaned) |>
+  slice_head(n = 6)
+```
+
+###
+
+The six shortest entries are two males reporting `"50"` and four females reporting `"51"`, `"52"`, `"52"`, and `"53"`. Adult heights of 50 to 52 inches are rare and likely came from students who meant `5'0"`, `5'1"`, or `5'2"` without typing a separator, yet because we cannot be certain, leaving plausible reported values unaltered avoids inventing data.
+
+### Exercise 10
+
+Replace the code in that chunk so that it summarizes the 1,051 cleaned heights by `sex`, reporting the student count and the mean, standard deviation, and median height in inches rounded to one decimal place. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it summarizes the 1,051 cleaned heights by sex, reporting the student count and the mean, standard deviation, and median height in inches rounded to one decimal place. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-10-answer
+#| echo: true
+word_nums <- c(
+  "zero" = "0", "one" = "1", "two" = "2", "three" = "3",
+  "four" = "4", "five" = "5", "six" = "6", "seven" = "7",
+  "eight" = "8", "nine" = "9", "ten" = "10", "eleven" = "11"
+)
+
+as_tibble(reported_heights) |>
+  mutate(
+    cleaned = height |>
+      str_remove_all("inches|in|''|\"|cm|and") |>
+      str_trim() |>
+      str_to_lower() |>
+      str_replace_all(word_nums) |>
+      str_replace("feet|foot|ft", "'") |>
+      str_replace("^([4-7])\\s*[,\\.\\s+]\\s*(\\d*)$", "\\1'\\2") |>
+      str_replace("^([56])'?$", "\\1'0") |>
+      str_replace("^([12])\\s*,\\s*(\\d*)$", "\\1.\\2")
+  ) |>
+  separate_wider_regex(
+    cleaned,
+    patterns = c(feet = "[4-7](?=\\s*'\\s*)", "\\s*'\\s*", inches = "\\d+\\.?\\d*"),
+    too_few = "align_start",
+    cols_remove = FALSE
+  ) |>
+  mutate(
+    across(c(cleaned, feet, inches), ~ suppressWarnings(as.numeric(.x))),
+    guess = 12 * feet + inches,
+    cleaned = case_when(
+      between(cleaned, 50, 84) ~ cleaned,
+      between(cleaned / 2.54, 50, 84) ~ cleaned / 2.54,
+      between(cleaned * 100 / 2.54, 50, 84) ~ cleaned * 100 / 2.54,
+      inches <= 12 & between(guess, 50, 84) ~ guess,
+      .default = NA_real_
+    )
+  ) |>
+  filter(!is.na(cleaned)) |>
+  summarize(
+    n = n(),
+    mean = round(mean(cleaned), 1),
+    sd = round(sd(cleaned), 1),
+    median = round(median(cleaned), 1),
+    .by = sex
+  )
+```
+
+###
+
+Across the 1,051 cleaned submissions, the 813 male students average 69.3 inches (median 69.0, SD 3.6) and the 238 female students average 64.9 inches (median 65.0, SD 3.8). Without regex cleaning, naive numeric conversion across all 1,014 non-missing values produces a distorted mean of 94.6 inches and a standard deviation of 468.1 inches.
+
+### Exercise 11
+
+Replace the code in that chunk so that it reshapes the raw numeric heights and the cleaned heights into long format, drops missing values, and plots a 30-bin histogram faceted into separate panels for `"cleaned"` and `"raw"` with free x-axis scales. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it reshapes the raw numeric heights and the cleaned heights into long format, drops missing values, and plots a 30-bin histogram faceted into separate panels for \"cleaned\" and \"raw\" with free x-axis scales. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-11-answer
+#| echo: true
+#| fig-alt: "Two-panel histogram comparing cleaned heights and raw numeric heights with separate x-axis scales. The cleaned panel displays a bell-shaped distribution between 50 and 83 inches peaking near 69 inches, while the raw panel stretches past 10,000 and crushes almost all 1,014 observations into a single tall spike near zero."
+word_nums <- c(
+  "zero" = "0", "one" = "1", "two" = "2", "three" = "3",
+  "four" = "4", "five" = "5", "six" = "6", "seven" = "7",
+  "eight" = "8", "nine" = "9", "ten" = "10", "eleven" = "11"
+)
+
+as_tibble(reported_heights) |>
+  mutate(
+    raw = suppressWarnings(as.numeric(height)),
+    cleaned = height |>
+      str_remove_all("inches|in|''|\"|cm|and") |>
+      str_trim() |>
+      str_to_lower() |>
+      str_replace_all(word_nums) |>
+      str_replace("feet|foot|ft", "'") |>
+      str_replace("^([4-7])\\s*[,\\.\\s+]\\s*(\\d*)$", "\\1'\\2") |>
+      str_replace("^([56])'?$", "\\1'0") |>
+      str_replace("^([12])\\s*,\\s*(\\d*)$", "\\1.\\2")
+  ) |>
+  separate_wider_regex(
+    cleaned,
+    patterns = c(feet = "[4-7](?=\\s*'\\s*)", "\\s*'\\s*", inches = "\\d+\\.?\\d*"),
+    too_few = "align_start",
+    cols_remove = FALSE
+  ) |>
+  mutate(
+    across(c(cleaned, feet, inches), ~ suppressWarnings(as.numeric(.x))),
+    guess = 12 * feet + inches,
+    cleaned = case_when(
+      between(cleaned, 50, 84) ~ cleaned,
+      between(cleaned / 2.54, 50, 84) ~ cleaned / 2.54,
+      between(cleaned * 100 / 2.54, 50, 84) ~ cleaned * 100 / 2.54,
+      inches <= 12 & between(guess, 50, 84) ~ guess,
+      .default = NA_real_
+    )
+  ) |>
+  select(sex, raw, cleaned) |>
+  pivot_longer(c(raw, cleaned), names_to = "stage", values_to = "value") |>
+  filter(!is.na(value)) |>
+  ggplot(aes(x = value)) +
+  geom_histogram(bins = 30) +
+  facet_wrap(~ stage, scales = "free_x")
+```
+
+###
+
+Even with separate x-axes and 81 non-numeric `NA`s dropped, six extreme entries between 300 and 11,111 stretch the `raw` axis past 10,000 and compress the other 1,008 numeric observations into a single bar near zero. Meanwhile, the `cleaned` panel sits before `raw` alphabetically instead of telling the before-and-after story from left to right.
+
+### Exercise 12
+
+Improve the plot. Exclude the six raw joke values above 250 so the three unit clusters in the raw numbers become visible, order and label the panels `"Raw numeric <= 250 (n = 1,008)"` on the left and `"Cleaned in inches (n = 1,051)"` on the right, and fill the bars by `sex`. Add a title, axis labels, a capitalized legend title, a subtitle stating what string processing recovers, and a caption naming the source and total sample size. Give the plot a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Exclude the six raw joke values above 250 so the three unit clusters in the raw numbers become visible, order and label the panels \"Raw numeric <= 250 (n = 1,008)\" on the left and \"Cleaned in inches (n = 1,051)\" on the right, and fill the bars by sex. Add a title, axis labels, a capitalized legend title, a subtitle stating what string processing recovers, and a caption naming the source and total sample size. Give the plot a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-12-answer
+#| echo: true
+#| fig-alt: "Two-panel stacked histogram by sex comparing Raw numeric <= 250 (n = 1,008) on the left with Cleaned in inches (n = 1,051) on the right, using free x-axes. The left panel shows three separate clusters near 5, 68, and 170 from mixed feet, inches, and centimeters, while the right panel merges them plus non-numeric text into one bell-shaped distribution centered around 65 inches for females and 69 inches for males."
+word_nums <- c(
+  "zero" = "0", "one" = "1", "two" = "2", "three" = "3",
+  "four" = "4", "five" = "5", "six" = "6", "seven" = "7",
+  "eight" = "8", "nine" = "9", "ten" = "10", "eleven" = "11"
+)
+
+as_tibble(reported_heights) |>
+  mutate(
+    raw = suppressWarnings(as.numeric(height)),
+    cleaned = height |>
+      str_remove_all("inches|in|''|\"|cm|and") |>
+      str_trim() |>
+      str_to_lower() |>
+      str_replace_all(word_nums) |>
+      str_replace("feet|foot|ft", "'") |>
+      str_replace("^([4-7])\\s*[,\\.\\s+]\\s*(\\d*)$", "\\1'\\2") |>
+      str_replace("^([56])'?$", "\\1'0") |>
+      str_replace("^([12])\\s*,\\s*(\\d*)$", "\\1.\\2")
+  ) |>
+  separate_wider_regex(
+    cleaned,
+    patterns = c(feet = "[4-7](?=\\s*'\\s*)", "\\s*'\\s*", inches = "\\d+\\.?\\d*"),
+    too_few = "align_start",
+    cols_remove = FALSE
+  ) |>
+  mutate(
+    across(c(cleaned, feet, inches), ~ suppressWarnings(as.numeric(.x))),
+    guess = 12 * feet + inches,
+    cleaned = case_when(
+      between(cleaned, 50, 84) ~ cleaned,
+      between(cleaned / 2.54, 50, 84) ~ cleaned / 2.54,
+      between(cleaned * 100 / 2.54, 50, 84) ~ cleaned * 100 / 2.54,
+      inches <= 12 & between(guess, 50, 84) ~ guess,
+      .default = NA_real_
+    )
+  ) |>
+  select(sex, raw, cleaned) |>
+  pivot_longer(c(raw, cleaned), names_to = "stage", values_to = "value") |>
+  filter(!is.na(value), value <= 250) |>
+  mutate(
+    stage = factor(
+      stage,
+      levels = c("raw", "cleaned"),
+      labels = c("Raw numeric <= 250 (n = 1,008)", "Cleaned in inches (n = 1,051)")
+    )
+  ) |>
+  ggplot(aes(x = value, fill = sex)) +
+  geom_histogram(bins = 30) +
+  facet_wrap(~ stage, scales = "free_x") +
+  theme_minimal() +
+  labs(
+    title = "Self-Reported Student Heights Before and After String Processing",
+    subtitle = "Regex cleaning merges feet, meter, centimeter, and text entries\nto rescue 248 heights into one clean inch distribution",
+    x = "Reported value (mixed raw units on left, inches on right)",
+    y = "Number of students",
+    fill = "Sex",
+    caption = "Source: dslabs package (1,095 student submissions, 6 raw values > 250 and 44 unfixable entries omitted)"
+  )
+```
+
+###
+
+Filtering past the six outliers above 250 exposes all three unit clusters hiding in the raw numbers: 95 decimal-feet and meter entries near 5, 803 inch entries between 50 and 84, and 103 centimeter entries around 170. Converting all three numeric clusters alongside 73 non-numeric strings like `5'10"` brings 1,051 of the 1,095 student submissions onto a single inch scale where the female peak near 65 inches and male peak near 69 inches align cleanly.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Clean and plot self-reported student heights
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: regular-expressions-and-self-reported-heights-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Clean and plot self-reported student heights In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c4a7b2 (HEAD -> main, origin/main) Clean and plot self-reported student heights
+4f1e8d0 Load tidyverse and dslabs
+2a7b3c9 Initial commit
+```
+
+###
+
+Because online forms continue collecting new entries with the same recurring human formatting habits, committing an automated string-cleaning script in Git keeps future survey waves reproducible without error-prone edits by hand. For million-row logs where regex speed becomes a bottleneck, **stringi** and **[data.table](https://rdatatable.gitlab.io/data.table/)** can accelerate the same pattern-matching logic in compiled C code.
+
+## Extracting research funding tables from PDF text
+
+Scientific data often lives locked inside PDF supplements rather than downloadable spreadsheets. This topic extracts Table S1 from a 2015 *Proceedings of the National Academy of Sciences* (PNAS) study of Dutch research grant applications stored as raw page text in `raw_data_research_funding_rates` from **dslabs**, reconstructs the tidy table line by line, and compares male and female funding success rates across nine disciplines.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that inspects `raw_data_research_funding_rates` by printing a one-row tibble with its `class`, vector `length`, total character count, and a `preview` column containing its first 160 characters with leading and trailing whitespace trimmed. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that inspects raw_data_research_funding_rates by printing a one-row tibble with its class, vector length, total character count, and a preview column containing its first 160 characters with leading and trailing whitespace trimmed. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-1-answer
+#| echo: true
+tibble(
+  class = class(raw_data_research_funding_rates),
+  length = length(raw_data_research_funding_rates),
+  chars = str_length(raw_data_research_funding_rates),
+  preview = raw_data_research_funding_rates |> str_sub(1, 160) |> str_trim()
+)
+```
+
+###
+
+Importing page 2 of the PNAS PDF supplement produces `raw_data_research_funding_rates`, a single character string of length 1 containing 3,271 characters. Every visual row of the page — titles, column headers, table entries, and footnotes — is packed inside that one string and separated by newline characters `\n`.
+
+### Exercise 2
+
+Replace the code in your working chunk so that it splits `raw_data_research_funding_rates` on one or more newline characters `\n+`, pulls the character vector out of the resulting single-element list, and displays an indexed tibble of `line` number and trimmed `text` for lines 1 through 15. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-2
+#| echo: false
+learnr2::question(
+  "Replace the code in your working chunk so that it splits raw_data_research_funding_rates on one or more newline characters \\n+, pulls the character vector out of the resulting single-element list, and displays an indexed tibble of line number and trimmed text for lines 1 through 15. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-2-answer
+#| echo: true
+lines <- str_split(raw_data_research_funding_rates, "\n+")[[1]]
+
+tibble(
+  line = seq_along(lines),
+  text = str_trim(lines)
+) |>
+  slice(1:15)
+```
+
+###
+
+Because splitting a vector of strings can yield a different number of pieces for each element, **stringr** returns a list whose first entry holds all 26 lines of the PDF page. Lines 3 and 4 hold a two-tier column header, line 5 holds overall totals (`2,823`), lines 6 through 14 hold the nine scientific disciplines, and line 15 is a significance footnote explaining the trailing `a` and `b` subscripts.
+
+### Exercise 3
+
+Replace the code in that chunk so that it takes line 3 of the split PDF text, trims leading and trailing spaces, removes the comma and unit suffix (`", n"` and `", %"`), and splits on two or more consecutive spaces into a character vector of top-level column group names. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it takes line 3 of the split PDF text, trims leading and trailing spaces, removes the comma and unit suffix (\", n\" and \", %\"), and splits on two or more consecutive spaces into a character vector of top-level column group names. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-3-answer
+#| echo: true
+str_split(raw_data_research_funding_rates, "\n+")[[1]][3] |>
+  str_trim() |>
+  str_replace_all(",\\s.", "") |>
+  str_split("\\s{2,}", simplify = TRUE) |>
+  as.vector()
+```
+
+###
+
+Splitting only when there are two or more spaces (`\\s{2,}`) separates `"Applications"`, `"Awards"`, and `"Success rates"` while preserving the single space inside `"Success rates"`. Trimming leading whitespace first is critical because uninformative spaces at the start of a PDF line are hard to spot visually yet create an empty first token when split.
+
+### Exercise 4
+
+Replace the code in that chunk so that it trims and splits line 4 of the PDF text on one or more spaces to get the 10 sub-headers, pairs each of the three top-level group names from line 3 with `"Total"`, `"Men"`, and `"Women"`, prepends `"Discipline"`, and converts all 10 names to lowercase `snake_case`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it trims and splits line 4 of the PDF text on one or more spaces to get the 10 sub-headers, pairs each of the three top-level group names from line 3 with \"Total\", \"Men\", and \"Women\", prepends \"Discipline\", and converts all 10 names to lowercase snake_case. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-4-answer
+#| echo: true
+lines <- str_split(raw_data_research_funding_rates, "\n+")[[1]]
+
+names_1 <- lines[3] |>
+  str_trim() |>
+  str_replace_all(",\\s.", "") |>
+  str_split("\\s{2,}", simplify = TRUE)
+
+names_2 <- lines[4] |>
+  str_trim() |>
+  str_split("\\s+", simplify = TRUE)
+
+c(names_2[1], paste(rep(names_1, each = 3), names_2[-1], sep = "_")) |>
+  str_to_lower() |>
+  str_replace_all("\\s", "_")
+```
+
+###
+
+Because none of the sub-headers on line 4 (`"Discipline"`, `"Total"`, `"Men"`, `"Women"`) contain internal spaces, splitting on one or more spaces (`\\s+`) extracts all 10 tokens cleanly. Repeating each top-level header three times, joining with underscores, and lowercasing turns a visual two-deck PDF header into 10 self-documenting variable names from `"discipline"` through `"success_rates_women"`.
+
+### Exercise 5
+
+Replace the code in that chunk so that it trims lines 6 through 14 of the split PDF text, splits each line on two or more spaces into a 10-column data frame named with your 10 column names, parses all nine numeric columns as numbers, verifies whether the resulting data frame is identical to `research_funding_rates` in **dslabs**, and prints the parsed table as a tibble. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it trims lines 6 through 14 of the split PDF text, splits each line on two or more spaces into a 10-column data frame named with your 10 column names, parses all nine numeric columns as numbers, verifies whether the resulting data frame is identical to research_funding_rates in dslabs, and prints the parsed table as a tibble. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-5-answer
+#| echo: true
+lines <- str_split(raw_data_research_funding_rates, "\n+")[[1]]
+
+names_1 <- lines[3] |>
+  str_trim() |>
+  str_replace_all(",\\s.", "") |>
+  str_split("\\s{2,}", simplify = TRUE)
+
+names_2 <- lines[4] |>
+  str_trim() |>
+  str_split("\\s+", simplify = TRUE)
+
+the_names <- c(names_2[1], paste(rep(names_1, each = 3), names_2[-1], sep = "_")) |>
+  str_to_lower() |>
+  str_replace_all("\\s", "_")
+
+new_research_funding_rates <- lines[6:14] |>
+  str_trim() |>
+  str_split("\\s{2,}", simplify = TRUE) |>
+  data.frame() |>
+  setNames(the_names) |>
+  mutate(across(-1, parse_number))
+
+identical(research_funding_rates, new_research_funding_rates)
+as_tibble(new_research_funding_rates)
+```
+
+###
+
+In the raw PDF lines, every male and female success rate carries a significance footnote letter such as `"26.5a"`, `"24.4a"`, or `"14.3b"`, while discipline names like `"Chemical sciences"` contain single internal spaces. Splitting on `\\s{2,}` keeps two-word discipline names intact and **readr**'s number parser strips trailing footnote letters automatically, matching `research_funding_rates` in **dslabs** across all 9 rows and 10 columns with `TRUE`.
+
+### Exercise 6
+
+Replace the code in that chunk so that, starting from your parsed nine-discipline table, it sums total, male, and female applications and awards across all nine disciplines and computes the overall funding success rates in percent (rounded to one decimal place) for all applicants, men, and women. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, starting from your parsed nine-discipline table, it sums total, male, and female applications and awards across all nine disciplines and computes the overall funding success rates in percent (rounded to one decimal place) for all applicants, men, and women. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-6-answer
+#| echo: true
+lines <- str_split(raw_data_research_funding_rates, "\n+")[[1]]
+names_1 <- lines[3] |> str_trim() |> str_replace_all(",\\s.", "") |> str_split("\\s{2,}", simplify = TRUE)
+names_2 <- lines[4] |> str_trim() |> str_split("\\s+", simplify = TRUE)
+the_names <- c(names_2[1], paste(rep(names_1, each = 3), names_2[-1], sep = "_")) |>
+  str_to_lower() |>
+  str_replace_all("\\s", "_")
+
+lines[6:14] |>
+  str_trim() |>
+  str_split("\\s{2,}", simplify = TRUE) |>
+  data.frame() |>
+  setNames(the_names) |>
+  mutate(across(-1, parse_number)) |>
+  as_tibble() |>
+  summarize(
+    apps_total = sum(applications_total),
+    apps_men = sum(applications_men),
+    apps_women = sum(applications_women),
+    awards_total = sum(awards_total),
+    awards_men = sum(awards_men),
+    awards_women = sum(awards_women),
+    rate_total = round(awards_total / apps_total * 100, 1),
+    rate_men = round(awards_men / apps_men * 100, 1),
+    rate_women = round(awards_women / apps_women * 100, 1)
+  )
+```
+
+###
+
+Summing the nine parsed rows reproduces line 5 of the PDF (`2,823` applications and `467` awards, or 16.5% overall): men won 290 of 1,635 applications (17.7%) while women won 177 of 1,188 applications (14.9%), an aggregate gap of 2.8 percentage points. Aggregate gaps across pooled categories, however, can arise from differences in where men and women apply as well as differences within individual disciplines.
+
+### Exercise 7
+
+Replace the code in that chunk so that, from your parsed nine-discipline table, it computes `gap = round(success_rates_men - success_rates_women, 1)` for each discipline, selects `discipline`, `applications_total`, `success_rates_men`, `success_rates_women`, and `gap`, and sorts from the largest male advantage to the largest female advantage. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, from your parsed nine-discipline table, it computes gap = round(success_rates_men - success_rates_women, 1) for each discipline, selects discipline, applications_total, success_rates_men, success_rates_women, and gap, and sorts from the largest male advantage to the largest female advantage. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-7-answer
+#| echo: true
+lines <- str_split(raw_data_research_funding_rates, "\n+")[[1]]
+names_1 <- lines[3] |> str_trim() |> str_replace_all(",\\s.", "") |> str_split("\\s{2,}", simplify = TRUE)
+names_2 <- lines[4] |> str_trim() |> str_split("\\s+", simplify = TRUE)
+the_names <- c(names_2[1], paste(rep(names_1, each = 3), names_2[-1], sep = "_")) |>
+  str_to_lower() |>
+  str_replace_all("\\s", "_")
+
+lines[6:14] |>
+  str_trim() |>
+  str_split("\\s{2,}", simplify = TRUE) |>
+  data.frame() |>
+  setNames(the_names) |>
+  mutate(across(-1, parse_number)) |>
+  as_tibble() |>
+  mutate(gap = round(success_rates_men - success_rates_women, 1)) |>
+  select(discipline, applications_total, success_rates_men, success_rates_women, gap) |>
+  arrange(desc(gap))
+```
+
+###
+
+Rather than showing a uniform advantage in every field, men have higher success rates in five disciplines — led by `Earth/life sciences` (+10.1 points) and `Medical sciences` (+7.6 points), the two rows marked with differing `a`/`b` subscripts on line 12 and line 14 of the PDF — while women have higher success rates in four disciplines, led by `Interdisciplinary` (-10.4 points) and `Technical sciences` (-5.1 points). Notice that the two largest fields by application volume, `Social sciences` (834) and `Medical sciences` (505), also sit among the lowest award rates.
+
+### Exercise 8
+
+Replace the code in that chunk so that, from your parsed table, it calculates the percentage of all male applications and the percentage of all female applications submitted to each discipline (each rounded to one decimal place), displays `discipline`, `success_rates_total`, `men_app_share`, and `women_app_share`, and sorts from lowest to highest overall funding rate. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, from your parsed table, it calculates the percentage of all male applications and the percentage of all female applications submitted to each discipline (each rounded to one decimal place), displays discipline, success_rates_total, men_app_share, and women_app_share, and sorts from lowest to highest overall funding rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-8-answer
+#| echo: true
+lines <- str_split(raw_data_research_funding_rates, "\n+")[[1]]
+names_1 <- lines[3] |> str_trim() |> str_replace_all(",\\s.", "") |> str_split("\\s{2,}", simplify = TRUE)
+names_2 <- lines[4] |> str_trim() |> str_split("\\s+", simplify = TRUE)
+the_names <- c(names_2[1], paste(rep(names_1, each = 3), names_2[-1], sep = "_")) |>
+  str_to_lower() |>
+  str_replace_all("\\s", "_")
+
+lines[6:14] |>
+  str_trim() |>
+  str_split("\\s{2,}", simplify = TRUE) |>
+  data.frame() |>
+  setNames(the_names) |>
+  mutate(across(-1, parse_number)) |>
+  as_tibble() |>
+  mutate(
+    men_app_share = round(applications_men / sum(applications_men) * 100, 1),
+    women_app_share = round(applications_women / sum(applications_women) * 100, 1)
+  ) |>
+  select(discipline, success_rates_total, men_app_share, women_app_share) |>
+  arrange(success_rates_total)
+```
+
+###
+
+More than half of all female applications (56.3%) went to the two toughest-funded disciplines — `Social sciences` (13.4% overall award rate, 34.4% of women vs 26.0% of men) and `Medical sciences` (14.9% award rate, 21.9% of women vs 15.0% of men). Conversely, the two highest-funded disciplines, `Physics` (26.3%) and `Chemical sciences` (26.2%), drew 4.1% and 5.1% of men's applications versus just 0.8% and 3.3% of women's, showing how field-level competitiveness compounds within-field gaps.
+
+### Exercise 9
+
+Replace the code in that chunk so that it shortens `discipline` labels by removing `" sciences"` and recoding `"Earth/life"` to `"Earth & Life"`, reshapes `success_rates_men` and `success_rates_women` into long format, recodes the reshaped gender column into factor levels `"Men"` and `"Women"`, and prints the 18-row tibble of `discipline`, `success_rates_total`, `gender`, and `success_rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it shortens discipline labels by removing \" sciences\" and recoding \"Earth/life\" to \"Earth & Life\", reshapes success_rates_men and success_rates_women into long format, recodes the reshaped gender column into factor levels \"Men\" and \"Women\", and prints the 18-row tibble of discipline, success_rates_total, gender, and success_rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-9-answer
+#| echo: true
+lines <- str_split(raw_data_research_funding_rates, "\n+")[[1]]
+names_1 <- lines[3] |> str_trim() |> str_replace_all(",\\s.", "") |> str_split("\\s{2,}", simplify = TRUE)
+names_2 <- lines[4] |> str_trim() |> str_split("\\s+", simplify = TRUE)
+the_names <- c(names_2[1], paste(rep(names_1, each = 3), names_2[-1], sep = "_")) |>
+  str_to_lower() |>
+  str_replace_all("\\s", "_")
+
+lines[6:14] |>
+  str_trim() |>
+  str_split("\\s{2,}", simplify = TRUE) |>
+  data.frame() |>
+  setNames(the_names) |>
+  mutate(
+    across(-1, parse_number),
+    discipline = discipline |>
+      str_remove(" sciences") |>
+      fct_recode("Earth & Life" = "Earth/life")
+  ) |>
+  as_tibble() |>
+  pivot_longer(
+    c(success_rates_men, success_rates_women),
+    names_to = "gender",
+    values_to = "success_rate"
+  ) |>
+  mutate(
+    gender = fct_recode(
+      gender,
+      "Men" = "success_rates_men",
+      "Women" = "success_rates_women"
+    )
+  ) |>
+  select(discipline, success_rates_total, gender, success_rate)
+```
+
+###
+
+When categorical labels are long or inherited from raw variable names like `"success_rates_men"`, renaming factor levels with **forcats** is cleaner than rewriting strings repeatedly, just as shortening long country names keeps plot axes and legends from crowding out the data. Reshaping into 18 rows — two per discipline — puts `"Men"` and `"Women"` into a single column ready for **ggplot2**.
+
+### Exercise 10
+
+Replace the code in that chunk so that, from your reshaped parsed table, it plots `success_rate` against `discipline` using points colored by `gender`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, from your reshaped parsed table, it plots success_rate against discipline using points colored by gender. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-10-answer
+#| echo: true
+#| fig-alt: "Dot plot of grant funding success_rate on the y-axis against nine shortened discipline names on the x-axis, with points colored for Men and Women. Alphabetical x-axis labels crowd together, and unconnected dots make it harder to compare overall field competitiveness or the size of each gender gap."
+lines <- str_split(raw_data_research_funding_rates, "\n+")[[1]]
+names_1 <- lines[3] |> str_trim() |> str_replace_all(",\\s.", "") |> str_split("\\s{2,}", simplify = TRUE)
+names_2 <- lines[4] |> str_trim() |> str_split("\\s+", simplify = TRUE)
+the_names <- c(names_2[1], paste(rep(names_1, each = 3), names_2[-1], sep = "_")) |>
+  str_to_lower() |>
+  str_replace_all("\\s", "_")
+
+lines[6:14] |>
+  str_trim() |>
+  str_split("\\s{2,}", simplify = TRUE) |>
+  data.frame() |>
+  setNames(the_names) |>
+  mutate(
+    across(-1, parse_number),
+    discipline = discipline |>
+      str_remove(" sciences") |>
+      fct_recode("Earth & Life" = "Earth/life")
+  ) |>
+  pivot_longer(
+    c(success_rates_men, success_rates_women),
+    names_to = "gender",
+    values_to = "success_rate"
+  ) |>
+  mutate(
+    gender = fct_recode(
+      gender,
+      "Men" = "success_rates_men",
+      "Women" = "success_rates_women"
+    )
+  ) |>
+  ggplot(aes(x = discipline, y = success_rate, color = gender)) +
+  geom_point()
+```
+
+###
+
+Putting nine discipline names along the horizontal axis crowds the text labels together, and alphabetical ordering scatters high-award fields like `Chemical` (26.2%) and `Physics` (26.3%) at opposite ends of the chart. Without lines linking each discipline's pair of dots, readers also have to scan vertically to judge the width and direction of each gender gap.
+
+### Exercise 11
+
+Improve the plot. Place `discipline` on the y-axis ordered from lowest to highest overall funding rate (`success_rates_total`), draw a horizontal grey segment connecting women's and men's success rates in each discipline behind larger colored points, and format the x-axis ticks with percent signs. Add a title, axis labels, a capitalized legend title, a subtitle stating the main takeaway across disciplines, and a caption naming the PNAS source and total applications. Give the plot a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Place discipline on the y-axis ordered from lowest to highest overall funding rate (success_rates_total), draw a horizontal grey segment connecting women's and men's success rates in each discipline behind larger colored points, and format the x-axis ticks with percent signs. Add a title, axis labels, a capitalized legend title, a subtitle stating the main takeaway across disciplines, and a caption naming the PNAS source and total applications. Give the plot a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: extracting-research-funding-tables-from-pdf-text-11-answer
+#| echo: true
+#| fig-alt: "Horizontal dumbbell chart of grant funding success rates in percent for Men and Women across nine Dutch scientific disciplines ordered from Social at the bottom to Physics at the top. Men have higher award rates in five disciplines, widest in Earth & Life (24.4% vs 14.3%) and Medical (18.8% vs 11.2%), while women have higher award rates in four disciplines, widest in Interdisciplinary (21.8% vs 11.4%)."
+lines <- str_split(raw_data_research_funding_rates, "\n+")[[1]]
+names_1 <- lines[3] |> str_trim() |> str_replace_all(",\\s.", "") |> str_split("\\s{2,}", simplify = TRUE)
+names_2 <- lines[4] |> str_trim() |> str_split("\\s+", simplify = TRUE)
+the_names <- c(names_2[1], paste(rep(names_1, each = 3), names_2[-1], sep = "_")) |>
+  str_to_lower() |>
+  str_replace_all("\\s", "_")
+
+funding <- lines[6:14] |>
+  str_trim() |>
+  str_split("\\s{2,}", simplify = TRUE) |>
+  data.frame() |>
+  setNames(the_names) |>
+  mutate(
+    across(-1, parse_number),
+    discipline = discipline |>
+      str_remove(" sciences") |>
+      fct_recode("Earth & Life" = "Earth/life") |>
+      fct_reorder(success_rates_total)
+  )
+
+funding |>
+  pivot_longer(
+    c(success_rates_men, success_rates_women),
+    names_to = "gender",
+    values_to = "success_rate"
+  ) |>
+  mutate(
+    gender = fct_recode(
+      gender,
+      "Men" = "success_rates_men",
+      "Women" = "success_rates_women"
+    )
+  ) |>
+  ggplot(aes(x = success_rate, y = discipline)) +
+  geom_segment(
+    data = funding,
+    aes(x = success_rates_women, xend = success_rates_men, y = discipline, yend = discipline),
+    color = "grey65",
+    linewidth = 0.9
+  ) +
+  geom_point(aes(color = gender), size = 3) +
+  scale_x_continuous(labels = scales::label_percent(scale = 1)) +
+  theme_minimal() +
+  labs(
+    title = "Dutch Research Grant Success Rates by Discipline and Gender",
+    subtitle = "Men lead in five fields, widest in Earth & Life and Medical,\nwhile women lead in four, widest in Interdisciplinary",
+    x = "Grant funding success rate",
+    y = "Scientific discipline (ordered by overall award rate)",
+    color = "Applicant gender",
+    caption = "Source: dslabs package, van der Lee and Ellemers, PNAS 2015 (2,823 applications)"
+  )
+```
+
+###
+
+Ordering disciplines by overall success rate and connecting each pair of dots turns raw PDF lines into an immediate visual audit: men lead most sharply in `Earth & Life` (24.4% vs 14.3%) and `Medical` (18.8% vs 11.2%), whereas women lead in `Interdisciplinary` (21.8% vs 11.4%), `Technical` (21.0% vs 15.9%), `Humanities` (19.3% vs 14.3%), and `Physical` (23.1% vs 19.3%). Passing `scale = 1` in **scales** appends `%` directly to rates that were already stored on a 0-to-100 scale.
+
+## Summary
+
+This tutorial covered [Chapter 16: String processing](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/string-processing.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how to parse formatted numbers and standardize messy self-reported student heights using regular expressions in **stringr**, and how to split, trim, and reshape raw PDF text to compare research funding success rates by gender across scientific disciplines.
+
+For a complete reference on character classes, quantifiers, groups, and lookarounds in R, read the [Regular expressions article](https://stringr.tidyverse.org/articles/regular-expressions.html) on the **stringr** documentation site. To examine the original Dutch grant funding tables and methodology in context, read van der Lee and Ellemers's 2015 paper [Gender contributes to personal research funding success in The Netherlands](https://www.pnas.org/doi/10.1073/pnas.1510159112) in *PNAS*.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/string-processing/blob/main/analysis.qmd
+```
+
+###
+
+Many string processing problems a data scientist encounters are unique and unexpected, so building rules iteratively against real exceptions and preserving them in a versioned Quarto script is far safer than editing cells in a spreadsheet. Keeping raw strings intact alongside parsed columns also makes every cleaning assumption auditable by collaborators.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/string-processing/
+```
+
+###
+
+Publishing `analysis.qmd` turns two messy text inputs — free-response web-form heights and newline-delimited PDF lines — into clean graphics that any reader can inspect on the web. The next frontier after structured pattern extraction is tokenizing full sentences and documents for sentiment and word-frequency analysis.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "string-processing")
+```

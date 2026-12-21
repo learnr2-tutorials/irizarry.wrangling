@@ -1,0 +1,987 @@
+---
+title: "Extracting Data from the Web"
+subtitle: "Scraping HTML tables of US state gun murders with rvest, and parsing Nobel Prize JSON records and HTTP API requests with jsonlite and httr2."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 15
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(rvest)
+library(jsonlite)
+library(httr2)
+library(dslabs)
+library(ggrepel)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 15: Extracting data from the web](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/web-scraping.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how to scrape and clean HTML tables from web pages with **[rvest](https://rvest.tidyverse.org/)**, and how to parse nested JSON files and build HTTP API requests with **[jsonlite](https://github.com/jeroen/jsonlite)** and **[httr2](https://httr2.r-lib.org/)**.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `web-scraping`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Extracting Data from the Web"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named web-scraping. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Extracting Data from the Web\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Scraping HTML allows us to programmatically navigate and extract data from web pages, transforming unstructured page markup into structured tables ready for analysis. On the other hand, web APIs provide direct, structured access to datasets served over the internet.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **rvest**, **jsonlite**, **httr2**, **[dslabs](https://cran.r-project.org/package=dslabs)**, and **[ggrepel](https://ggrepel.slowkow.com/)**, with `#| message: false` so the startup messages stay out of the rendered page. Install any package you do not have. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, rvest, jsonlite, httr2, dslabs, and ggrepel, with #| message: false so the startup messages stay out of the rendered page. Install any package you do not have. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(rvest)
+library(jsonlite)
+library(httr2)
+library(dslabs)
+library(ggrepel)
+```
+
+###
+
+Installing **tidyverse** also installs **rvest**, **jsonlite**, and **httr2**, though each must be loaded explicitly with `library()` because none of the three are attached by `library(tidyverse)`. Setting `#| message: false` keeps conflict notices such as `jsonlite::flatten()` masking `purrr::flatten()` out of the rendered HTML page.
+
+### Exercise 3
+
+Create a `data` directory at the top level of the `web-scraping` repo. Download `gun_violence.html` and `nobel.json` into `data` from these URLs:
+
+```default
+https://github.com/learnr2-tutorials/irizarry.wrangling/raw/refs/heads/main/inst/tutorials/web-scraping/data/gun_violence.html
+https://github.com/learnr2-tutorials/irizarry.wrangling/raw/refs/heads/main/inst/tutorials/web-scraping/data/nobel.json
+```
+
+In the bash Terminal, run `ls data`. CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "Create a data directory at the top level of the web-scraping repo. Download gun_violence.html and nobel.json into data from these URLs: https://github.com/learnr2-tutorials/irizarry.wrangling/raw/refs/heads/main/inst/tutorials/web-scraping/data/gun_violence.html and https://github.com/learnr2-tutorials/irizarry.wrangling/raw/refs/heads/main/inst/tutorials/web-scraping/data/nobel.json In the bash Terminal, run ls data. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+gun_violence.html
+nobel.json
+```
+
+###
+
+Live webpages and public APIs change over time or enforce rate limits, so saving local copies in `data/` lets `analysis.qmd` render offline with identical output every time. `gun_violence.html` stores a Wikipedia-style state gun murder page and `nobel.json` stores a snapshot of the Nobel Prize public API from 1901 through 2026.
+
+## Scraping HTML tables
+
+The data we need to answer a question is not always in a spreadsheet ready for us to read. *Web scraping*, or *web harvesting*, extracts data from a website by parsing the HyperText Markup Language (HTML) text file that a server sends to a browser. This topic uses **rvest** and CSS selectors to extract a US state gun violence table from `data/gun_violence.html`, clean its comma-formatted numbers, and plot 2010 gun murder rates across the 50 states and the District of Columbia.
+
+### Exercise 1
+
+In the bash Terminal, run `head -n 10 data/gun_violence.html` to inspect the raw HTML markup at the top of the file. CP/CR.
+
+```{r}
+#| label: scraping-html-tables-1
+#| echo: false
+learnr2::question(
+  "In the bash Terminal, run head -n 10 data/gun_violence.html to inspect the raw HTML markup at the top of the file. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>Gun violence in the United States by state</title></head><body>
+<h1>Gun violence in the United States by state</h1>
+<table class='wikitable sortable'>
+<tr><th>State</th><th>Population (total inhabitants) (2010)</th><th>Murders and Nonnegligent Manslaughter (total deaths)</th><th>Murder and Nonnegligent Manslaughter Rate (per 100,000 inhabitants)</th></tr>
+<tr><td><a href='/wiki/Alabama'>Alabama</a></td><td>4,779,736</td><td>135</td><td>2.8</td></tr>
+<tr><td><a href='/wiki/Alaska'>Alaska</a></td><td>710,231</td><td>19</td><td>2.7</td></tr>
+<tr><td><a href='/wiki/Arizona'>Arizona</a></td><td>6,392,017</td><td>232</td><td>3.6</td></tr>
+<tr><td><a href='/wiki/Arkansas'>Arkansas</a></td><td>2,915,918</td><td>93</td><td>3.2</td></tr>
+<tr><td><a href='/wiki/California'>California</a></td><td>37,253,956</td><td>1,257</td><td>3.4</td></tr>
+<tr><td><a href='/wiki/Colorado'>Colorado</a></td><td>5,029,196</td><td>65</td><td>1.3</td></tr>
+```
+
+###
+
+You can see the data values directly in the file, surrounded by HTML tags such as `<tr>` for table rows, `<th>` for header cells, and `<td>` for data cells. Because every state follows the same tag pattern, from `<a href='/wiki/Alabama'>Alabama</a>` to `<td>37,253,956</td>` for California, we can write R code that extracts those cells systematically.
+
+### Exercise 2
+
+Add two chunks to `analysis.qmd`: one that reads `"data/gun_violence.html"` into `gun_html` with `read_html()`, and a second working chunk that runs `class(gun_html)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scraping-html-tables-2
+#| echo: false
+learnr2::question(
+  "Add two chunks to analysis.qmd: one that reads \"data/gun_violence.html\" into gun_html with read_html(), and a second working chunk that runs class(gun_html). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scraping-html-tables-2-answer
+#| echo: true
+gun_html <- read_html("data/gun_violence.html")
+
+class(gun_html)
+```
+
+###
+
+The entire webpage is now stored in `gun_html` with class `"xml_document"` and `"xml_node"`. **rvest** handles Extensible Markup Language (XML) documents in general, and HTML is the specific markup language developed for representing webpages.
+
+### Exercise 3
+
+Replace the code in your working chunk so that it pipes `gun_html` into `html_nodes("table")` to extract every HTML table node in the document. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scraping-html-tables-3
+#| echo: false
+learnr2::question(
+  "Replace the code in your working chunk so that it pipes gun_html into html_nodes(\"table\") to extract every HTML table node in the document. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scraping-html-tables-3-answer
+#| echo: true
+gun_html |>
+  html_nodes("table")
+```
+
+###
+
+The parts of an HTML document defined between `<` and `>` are called *nodes*, and `html_nodes()` returns all matching nodes as an `xml_nodeset`. Here `gun_html` contains 2 `<table>` nodes: `<table class="wikitable sortable">` and `<table class="navbox">`.
+
+### Exercise 4
+
+Replace the code in that working chunk so that it extracts the second `"table"` node with `pluck(2)` from **[purrr](https://purrr.tidyverse.org/)** and converts it to a tibble with `html_table()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scraping-html-tables-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that working chunk so that it extracts the second \"table\" node with pluck(2) from purrr and converts it to a tibble with html_table(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scraping-html-tables-4-answer
+#| echo: true
+gun_html |>
+  html_nodes("table") |>
+  pluck(2) |>
+  html_table()
+```
+
+###
+
+Webpages often use HTML `<table>` tags to lay out navigation boxes or footers rather than numeric data. Converting the second table with `html_table()` shows a 1-row, 2-column footer (`Summary navigation footer` and `Source: FBI Uniform Crime Reports`), confirming that only the first table holds state gun murder records.
+
+### Exercise 5
+
+Replace the code in that working chunk so that it targets the data table directly by its CSS class `".wikitable"` using `html_node(".wikitable")` and converts it with `html_table()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scraping-html-tables-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that working chunk so that it targets the data table directly by its CSS class \".wikitable\" using html_node(\".wikitable\") and converts it with html_table(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scraping-html-tables-5-answer
+#| echo: true
+gun_html |>
+  html_node(".wikitable") |>
+  html_table()
+```
+
+###
+
+Cascading Style Sheets (CSS) style webpage elements using patterns called *selectors*, where a leading dot such as `".wikitable"` matches `class="wikitable"` and `html_node()` extracts the first match. Although `html_table()` returns a 51-row tibble, the `Population` and `Murders` columns arrive as `<chr>` strings because commas in values like `"4,779,736"` and `"1,257"` prevent automatic numeric conversion.
+
+### Exercise 6
+
+Replace the code in that working chunk so that it selects every hyperlink inside a table cell with `html_nodes("td a")`, pulls out each link's `"href"` attribute with `html_attr("href")`, and shows the first 6 paths with `head()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scraping-html-tables-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that working chunk so that it selects every hyperlink inside a table cell with html_nodes(\"td a\"), pulls out each link's \"href\" attribute with html_attr(\"href\"), and shows the first 6 paths with head(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scraping-html-tables-6-answer
+#| echo: true
+gun_html |>
+  html_nodes("td a") |>
+  html_attr("href") |>
+  head()
+```
+
+###
+
+`html_table()` strips HTML tags down to visible cell text, whereas pairing a descendant CSS selector like `"td a"` with `html_attr()` extracts underlying link attributes such as `"/wiki/Alabama"` through `"/wiki/Colorado"`. When scraping non-table elements from complex webpages, browser tools like SelectorGadget let you click page components interactively to discover the CSS selector you need.
+
+### Exercise 7
+
+Replace the code in that working chunk so that it extracts `".wikitable"` with `html_node()` and `html_table()`, renames the four columns to `"state"`, `"population"`, `"total"`, and `"murder_rate"` with `setNames()`, and converts `population` and `total` to numeric columns with `parse_number()` from **[readr](https://readr.tidyverse.org/)**. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scraping-html-tables-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that working chunk so that it extracts \".wikitable\" with html_node() and html_table(), renames the four columns to \"state\", \"population\", \"total\", and \"murder_rate\" with setNames(), and converts population and total to numeric columns with parse_number() from readr. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scraping-html-tables-7-answer
+#| echo: true
+gun_html |>
+  html_node(".wikitable") |>
+  html_table() |>
+  setNames(c("state", "population", "total", "murder_rate")) |>
+  mutate(
+    population = parse_number(population),
+    total = parse_number(total)
+  )
+```
+
+###
+
+Shortening the Wikipedia headers with `setNames()` and stripping commas with `parse_number()` turns all three numeric columns into `<dbl>` vectors across all 51 rows, turning California's `"37,253,956"` and `"1,257"` into `37253956` and `1257`. Unlike `as.numeric()`, which coerces comma-formatted strings to `NA`, `parse_number()` drops grouping commas cleanly.
+
+### Exercise 8
+
+Replace the code in that working chunk so that it joins `abb` and `region` from `dslabs::murders` onto the cleaned scraped table with `left_join()` from **[dplyr](https://dplyr.tidyverse.org/)** and displays the 5 jurisdictions with the highest `murder_rate` using `slice_max()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scraping-html-tables-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that working chunk so that it joins abb and region from dslabs::murders onto the cleaned scraped table with left_join() from dplyr and displays the 5 jurisdictions with the highest murder_rate using slice_max(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scraping-html-tables-8-answer
+#| echo: true
+gun_html |>
+  html_node(".wikitable") |>
+  html_table() |>
+  setNames(c("state", "population", "total", "murder_rate")) |>
+  mutate(
+    population = parse_number(population),
+    total = parse_number(total)
+  ) |>
+  left_join(select(murders, state, abb, region), by = "state") |>
+  slice_max(murder_rate, n = 5)
+```
+
+###
+
+Every scraped `state` matches `dslabs::murders` cleanly, attaching state abbreviations and Census regions to the scraped rate column. Four of the top five gun murder rates per 100,000 inhabitants are in the South, led by the District of Columbia (`16.5`) and Louisiana (`7.7`), followed by Missouri (`5.4`), Maryland (`5.1`), and South Carolina (`4.5`).
+
+### Exercise 9
+
+Replace the code in that working chunk with a scatterplot of `murder_rate` on the y-axis against `population` on a log-10 x-axis, coloring the points by `region`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scraping-html-tables-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that working chunk with a scatterplot of murder_rate on the y-axis against population on a log-10 x-axis, coloring the points by region. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scraping-html-tables-9-answer
+#| echo: true
+#| fig-alt: "Scatterplot of 2010 US gun murder rate per 100,000 inhabitants against state population on a log-10 x-axis, colored by region. Most states cluster between 0.3 and 5.5 across all population sizes, while one South point near 6e+05 sits at 16.5 and another near 4.5e+06 sits at 7.7."
+gun_html |>
+  html_node(".wikitable") |>
+  html_table() |>
+  setNames(c("state", "population", "total", "murder_rate")) |>
+  mutate(
+    population = parse_number(population),
+    total = parse_number(total)
+  ) |>
+  left_join(select(murders, state, abb, region), by = "state") |>
+  ggplot(aes(x = population, y = murder_rate, color = region)) +
+  geom_point() +
+  scale_x_log10()
+```
+
+###
+
+Plotting `murder_rate` instead of raw murder counts with **[ggplot2](https://ggplot2.tidyverse.org/)** removes the mechanical climb with population size, placing 37.3-million-resident California (`3.4`) in the middle of the vertical spread while one small jurisdiction near `6e+05` reaches `16.5`. Scientific notation like `1e+07` and unlabeled points still hide which jurisdictions drive the extremes.
+
+### Exercise 10
+
+Improve the plot. Format the log-10 x-axis with comma-separated numbers using **[scales](https://scales.r-lib.org/)**, add a dashed horizontal line at the median state rate (`2.7`), and label jurisdictions where `murder_rate >= 5` or `population >= 20000000` with `abb` using `geom_text_repel(show.legend = FALSE)` after `set.seed(1)`. Capitalize the legend title, add a title, human-readable axis labels with units, a subtitle stating the main takeaway, and a caption naming the source and year. Give the plot a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scraping-html-tables-10
+#| echo: false
+learnr2::question(
+  "Improve the plot. Format the log-10 x-axis with comma-separated numbers using scales, add a dashed horizontal line at the median state rate (2.7), and label jurisdictions where murder_rate >= 5 or population >= 20000000 with abb using geom_text_repel(show.legend = FALSE) after set.seed(1). Capitalize the legend title, add a title, human-readable axis labels with units, a subtitle stating the main takeaway, and a caption naming the source and year. Give the plot a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scraping-html-tables-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of 2010 US gun murders per 100,000 inhabitants against comma-labeled log-scale state population, colored by region with a dashed benchmark at the 2.7 median rate. DC at 16.5 and LA at 7.7 stand far above the median along with MO (5.4) and MD (5.1), while populous CA (3.4) and TX (3.2) sit near the dashed line."
+set.seed(1)
+gun_html |>
+  html_node(".wikitable") |>
+  html_table() |>
+  setNames(c("state", "population", "total", "murder_rate")) |>
+  mutate(
+    population = parse_number(population),
+    total = parse_number(total)
+  ) |>
+  left_join(select(murders, state, abb, region), by = "state") |>
+  ggplot(aes(x = population, y = murder_rate, color = region)) +
+  geom_hline(yintercept = 2.7, linetype = "dashed", color = "gray50") +
+  geom_point(size = 2.2) +
+  geom_text_repel(
+    aes(label = if_else(murder_rate >= 5 | population >= 20000000, abb, "")),
+    size = 3.2,
+    show.legend = FALSE
+  ) +
+  scale_x_log10(labels = scales::label_comma()) +
+  theme_minimal() +
+  labs(
+    title = "US Gun Murder Rate and State Population in 2010",
+    subtitle = "DC (16.5) and Louisiana (7.7) stand far above the 2.7 median rate,\nwhile populous California (3.4) and Texas (3.2) sit near it",
+    x = "State population (log scale)",
+    y = "Gun murders per 100,000 inhabitants",
+    color = "Region",
+    caption = "Source: Scraped Wikipedia table (FBI Uniform Crime Reports, 2010)"
+  )
+```
+
+###
+
+Labeling the extreme rates and largest states highlights the contrast between total volume and per-capita risk: DC (`601,723` inhabitants) and Louisiana (`4,533,372`) sit roughly six times and three times above the `2.7` per 100,000 state median, whereas California (`3.4`) and Texas (`3.2`) sit just above that dashed line. Meanwhile, all 9 Northeast and West states with fewer than 2,000,000 residents fall at or below `2.7`.
+
+### Exercise 11
+
+Commit `analysis.qmd` and your `data` directory with the message below, and push.
+
+```default
+Scrape and plot US state gun murder rates
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: scraping-html-tables-11
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd and your data directory with the message below, and push. Scrape and plot US state gun murder rates In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c2f4a8 (HEAD -> main, origin/main) Scrape and plot US state gun murder rates
+4b7e1d2 Load packages for web scraping
+1a5c8e4 Initial commit
+```
+
+###
+
+Committing both `analysis.qmd` and `data/` preserves the exact HTML snapshot alongside the **rvest** code that parsed it. Even if a live Wikipedia page later changes its column names or layout classes, your repository still reproduces the same cleaned dataset and plot.
+
+## JSON data and web APIs
+
+Web services rarely share data as HTML tables formatted for human readers. Most Application Programming Interfaces (APIs) exchange structured records over HTTP using JavaScript Object Notation (JSON), a text format built from key-value pairs and nested lists. This topic uses **jsonlite** to parse and unnest Nobel Prize records from `data/nobel.json`, inspects how **httr2** constructs parameterized HTTP requests, and plots how shared scientific awards reshaped Nobel laureate counts across categories from 1901 through 2019.
+
+### Exercise 1
+
+In the R Terminal, convert the first 2 rows of `dslabs::murders` into formatted JSON text by running `murders |> head(2) |> toJSON(pretty = TRUE)`. CP/CR.
+
+```{r}
+#| label: json-data-and-web-apis-1
+#| echo: false
+learnr2::question(
+  "In the R Terminal, convert the first 2 rows of dslabs::murders into formatted JSON text by running murders |> head(2) |> toJSON(pretty = TRUE). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: json-data-and-web-apis-1-answer
+#| echo: true
+murders |>
+  head(2) |>
+  toJSON(pretty = TRUE)
+```
+
+###
+
+Because JSON is designed to represent general hierarchical structures rather than flat spreadsheets, it looks like the code used to define a list of named records. Square brackets `[ ]` enclose an array of entries, curly braces `{ }` enclose each state's key-value fields such as `"population": 4779736`, and `fromJSON()` reverses `toJSON()` by reading JSON text back into R.
+
+### Exercise 2
+
+Add two new chunks to `analysis.qmd`: one that reads `"data/nobel.json"` into `nobel` with `fromJSON()`, and a second working chunk that converts `nobel$prizes` to a tibble with `as_tibble()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: json-data-and-web-apis-2
+#| echo: false
+learnr2::question(
+  "Add two new chunks to analysis.qmd: one that reads \"data/nobel.json\" into nobel with fromJSON(), and a second working chunk that converts nobel$prizes to a tibble with as_tibble(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: json-data-and-web-apis-2-answer
+#| echo: true
+nobel <- fromJSON("data/nobel.json")
+
+as_tibble(nobel$prizes)
+```
+
+###
+
+`fromJSON()` parses `data/nobel.json` into a list whose `"prizes"` component is a 688-row table with one row per year and category from `1901` to `2026`. Because a single prize can honor up to three winners, `laureates` is stored as a `<list>` column holding an embedded data frame for each row.
+
+### Exercise 3
+
+Replace the code in your new working chunk so that it filters `nobel$prizes` to `category == "literature"` and `year == "1971"`, pulls the `laureates` list column with `pull()`, takes its first element with `first()`, and selects `id`, `firstname`, and `surname`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: json-data-and-web-apis-3
+#| echo: false
+learnr2::question(
+  "Replace the code in your new working chunk so that it filters nobel$prizes to category == \"literature\" and year == \"1971\", pulls the laureates list column with pull(), takes its first element with first(), and selects id, firstname, and surname. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: json-data-and-web-apis-3-answer
+#| echo: true
+nobel$prizes |>
+  filter(category == "literature", year == "1971") |>
+  pull(laureates) |>
+  first() |>
+  select(id, firstname, surname)
+```
+
+###
+
+Drilling into a single list element extracts the 1-row data frame for the 1971 Literature Prize, identifying poet Pablo Neruda (`id` `"645"`). Each embedded `laureates` data frame carries five character columns: `id`, `firstname`, `surname`, `motivation`, and `share`.
+
+### Exercise 4
+
+Replace the code in that working chunk so that it converts `nobel$prizes` to a tibble, filters to rows where `laureates` is empty using `map_lgl(laureates, is.null)`, and counts those un-awarded prize years by `category` with `sort = TRUE`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: json-data-and-web-apis-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that working chunk so that it converts nobel$prizes to a tibble, filters to rows where laureates is empty using map_lgl(laureates, is.null), and counts those un-awarded prize years by category with sort = TRUE. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: json-data-and-web-apis-4-answer
+#| echo: true
+nobel$prizes |>
+  as_tibble() |>
+  filter(map_lgl(laureates, is.null)) |>
+  count(category, sort = TRUE)
+```
+
+###
+
+Across the 688 category-year rows, 49 contain `NULL` in `laureates` because no prize was awarded that year, chiefly during World Wars I and II. Peace leads with `19` un-awarded years, compared with `6` to `9` in Medicine, Chemistry, Literature, and Physics, and zero in Economics, which was first awarded in 1969.
+
+### Exercise 5
+
+Replace the code in that working chunk so that it converts `nobel$prizes` to a tibble, unnests `laureates` with `unnest()` from **[tidyr](https://tidyr.tidyverse.org/)**, counts total awards by `id`, `firstname`, and `surname` with `sort = TRUE`, and filters to `n > 1`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: json-data-and-web-apis-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that working chunk so that it converts nobel$prizes to a tibble, unnests laureates with unnest() from tidyr, counts total awards by id, firstname, and surname with sort = TRUE, and filters to n > 1. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: json-data-and-web-apis-5-answer
+#| echo: true
+nobel$prizes |>
+  as_tibble() |>
+  unnest(laureates) |>
+  count(id, firstname, surname, sort = TRUE) |>
+  filter(n > 1)
+```
+
+###
+
+`unnest(laureates)` drops the 49 `NULL` rows automatically and expands the 639 awarded prizes into 1,036 laureate rows across 1,028 distinct recipients. Seven laureates have won multiple Nobel Prizes, led by the International Committee of the Red Cross with `3` Peace Prizes (`surname` is `NA` for organizations) and followed by five two-time scientists plus the UN Refugee Agency.
+
+### Exercise 6
+
+Replace the code in that working chunk so that it unnests `laureates` and summarizes each `category` by its total laureate awards (`laureates = n()`) and the proportion who shared their prize (`pct_shared = mean(as.integer(share) > 1)`), sorted from highest to lowest `pct_shared`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: json-data-and-web-apis-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that working chunk so that it unnests laureates and summarizes each category by its total laureate awards (laureates = n()) and the proportion who shared their prize (pct_shared = mean(as.integer(share) > 1)), sorted from highest to lowest pct_shared. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: json-data-and-web-apis-6-answer
+#| echo: true
+nobel$prizes |>
+  as_tibble() |>
+  unnest(laureates) |>
+  summarize(
+    laureates = n(),
+    pct_shared = mean(as.integer(share) > 1),
+    .by = category
+  ) |>
+  arrange(desc(pct_shared))
+```
+
+###
+
+In the Nobel JSON schema, `share` records how many co-winners split a prize (`"1"`, `"2"`, or `"3"`). Shared prizes account for `0.830` (`83.0%`) of Medicine's `235` laureates and `0.792` (`79.2%`) of Physics's `231` laureates, compared with just `0.0650` (`6.5%`) of Literature's `123` laureates.
+
+### Exercise 7
+
+Before plotting the Nobel counts, let's inspect how **httr2** builds HTTP requests for live web APIs such as the CDC data catalog. Replace the code in your working chunk so that it constructs and prints an HTTP request object with `request("https://data.cdc.gov/resource/muzy-jte6.json")`, without calling `req_perform()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: json-data-and-web-apis-7
+#| echo: false
+learnr2::question(
+  "Before plotting the Nobel counts, let's inspect how httr2 builds HTTP requests for live web APIs such as the CDC data catalog. Replace the code in your working chunk so that it constructs and prints an HTTP request object with request(\"https://data.cdc.gov/resource/muzy-jte6.json\"), without calling req_perform(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: json-data-and-web-apis-7-answer
+#| echo: true
+request("https://data.cdc.gov/resource/muzy-jte6.json")
+```
+
+###
+
+An API exposes specific URL *endpoints* that accept HTTP *methods* such as `GET` to retrieve data and return a structured *response*. Calling `request()` builds an `<httr2_request>` object locally (`GET https://data.cdc.gov/resource/muzy-jte6.json`) without opening a network connection, whereas `req_perform()` is the separate function that transmits the request to the server.
+
+### Exercise 8
+
+Replace the code in that working chunk so that it pipes `request("https://data.cdc.gov/resource/muzy-jte6.json")` into `req_url_query(\`$limit\` = 100000L, state = "New York")` and `req_headers(Accept = "application/json")`, printing the modified request object without calling `req_perform()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: json-data-and-web-apis-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that working chunk so that it pipes request(\"https://data.cdc.gov/resource/muzy-jte6.json\") into req_url_query(`$limit` = 100000L, state = \"New York\") and req_headers(Accept = \"application/json\"), printing the modified request object without calling req_perform(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: json-data-and-web-apis-8-answer
+#| echo: true
+request("https://data.cdc.gov/resource/muzy-jte6.json") |>
+  req_url_query(`$limit` = 100000L, state = "New York") |>
+  req_headers(Accept = "application/json")
+```
+
+###
+
+Web APIs routinely cap default row counts and check request headers or authentication tokens to enforce rate limits. `req_url_query()` percent-encodes special characters automatically, turning `` `$limit` `` and `"New York"` into `?%24limit=100000&state=New%20York` so a live call could pipe `req_perform()` straight into `resp_body_string()` and `fromJSON()`.
+
+### Exercise 9
+
+Return to `nobel$prizes` in your working chunk. Convert it to a tibble, unnest `laureates`, compute `decade = (as.integer(year) %/% 10) * 10`, count laureates by `decade` and `category`, and reshape to one column per category with `pivot_wider(names_from = category, values_from = n, values_fill = 0)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: json-data-and-web-apis-9
+#| echo: false
+learnr2::question(
+  "Return to nobel$prizes in your working chunk. Convert it to a tibble, unnest laureates, compute decade = (as.integer(year) %/% 10) * 10, count laureates by decade and category, and reshape to one column per category with pivot_wider(names_from = category, values_from = n, values_fill = 0). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: json-data-and-web-apis-9-answer
+#| echo: true
+nobel$prizes |>
+  as_tibble() |>
+  unnest(laureates) |>
+  mutate(decade = (as.integer(year) %/% 10) * 10) |>
+  count(decade, category) |>
+  pivot_wider(names_from = category, values_from = n, values_fill = 0)
+```
+
+###
+
+Integer division `(as.integer(year) %/% 10) * 10` groups years into 13 decades from `1900` through `2020`. Between the `1900`s and the `2010`s, Chemistry (`9` to `27`), Medicine (`11` to `24`), and Physics (`13` to `26`) more than doubled their laureate totals, while Literature stayed at `10` in every decade from the `1980`s through the `2010`s.
+
+### Exercise 10
+
+Replace the code in that working chunk with a line-and-point plot (`geom_line()` and `geom_point()`) of Nobel laureate counts `n` on the y-axis against `decade` on the x-axis, colored by `category`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: json-data-and-web-apis-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that working chunk with a line-and-point plot (geom_line() and geom_point()) of Nobel laureate counts n on the y-axis against decade on the x-axis, colored by category. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: json-data-and-web-apis-10-answer
+#| echo: true
+#| fig-alt: "Line-and-point plot of Nobel laureate counts by decade from 1900 to 2020 for six prize categories in a single panel. Chemistry, Medicine, and Physics climb from around 10 laureates per decade to between 24 and 28 in 2000 and 2010 while Literature stays flat near 10, and every category drops sharply in the partial 2020 decade."
+nobel$prizes |>
+  as_tibble() |>
+  unnest(laureates) |>
+  mutate(decade = (as.integer(year) %/% 10) * 10) |>
+  count(decade, category) |>
+  ggplot(aes(x = decade, y = n, color = category)) +
+  geom_line() +
+  geom_point()
+```
+
+###
+
+Six overlapping lines cross repeatedly in a single panel, and every category appears to drop sharply in `2020`. That cliff is an artifact of `nobel.json` ending in `2026`, which gives the `2020`s only 7 years (`7` Literature laureates and `16` to `18` in Chemistry, Medicine, and Physics) instead of a full 10-year decade.
+
+### Exercise 11
+
+Improve the plot. Filter to `as.integer(year) < 2020` so the partial `2020`s decade does not fake a decline, title-case `category` with `str_to_title()` from **[stringr](https://stringr.tidyverse.org/)**, and facet into separate panels with `facet_wrap(~ category)` while hiding the redundant color legend. Add a dashed horizontal line at `10` (one solo winner per year across 10 years), a title, human-readable axis labels, a subtitle stating the main takeaway, and a caption naming the source, count, and excluded partial decade. Give the plot a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: json-data-and-web-apis-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Filter to as.integer(year) < 2020 so the partial 2020s decade does not fake a decline, title-case category with str_to_title() from stringr, and facet into separate panels with facet_wrap(~ category) while hiding the redundant color legend. Add a dashed horizontal line at 10 (one solo winner per year across 10 years), a title, human-readable axis labels, a subtitle stating the main takeaway, and a caption naming the source, count, and excluded partial decade. Give the plot a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: json-data-and-web-apis-11-answer
+#| echo: true
+#| fig-alt: "Six-panel faceted line-and-point chart of Nobel laureate awards per decade from 1901 to 2019 across Chemistry, Economics, Literature, Medicine, Peace, and Physics, each with a dashed horizontal benchmark at 10 awards. Chemistry, Medicine, and Physics climb from around 10 per decade to between 24 and 28 in the 2000s and 2010s, Economics rises from 2 in the 1960s to 20, Peace fluctuates between 7 and 17, and Literature stays right on 10 except during wartime dips."
+nobel$prizes |>
+  as_tibble() |>
+  unnest(laureates) |>
+  filter(as.integer(year) < 2020) |>
+  mutate(
+    decade = (as.integer(year) %/% 10) * 10,
+    category = str_to_title(category)
+  ) |>
+  count(decade, category) |>
+  ggplot(aes(x = decade, y = n, color = category)) +
+  geom_hline(yintercept = 10, linetype = "dashed", color = "gray50") +
+  geom_line(linewidth = 0.8, show.legend = FALSE) +
+  geom_point(size = 1.8, show.legend = FALSE) +
+  facet_wrap(~ category) +
+  theme_minimal() +
+  labs(
+    title = "Nobel Laureates per Decade by Category, 1901–2019",
+    subtitle = "Shared awards pushed Chemistry, Medicine, and Physics above 24 laureates\nper decade while Literature stayed near 10 solo winners",
+    x = "Decade",
+    y = "Laureate awards",
+    caption = "Source: Nobel Prize API v1 snapshot (950 awards, 1901–2019, excluding partial 2020–2026 decade)"
+  )
+```
+
+###
+
+Faceting against the dashed 10-award benchmark separates three clear patterns across the 950 laureate awards from 1901 to 2019: Literature hugged 10 solo winners in nearly every peace-time decade, Economics began in 1969 (`2` awards) before rising to `20` per decade, and Chemistry, Medicine, and Physics climbed past `24` per decade as collaborative awards became standard. Even the World War II hiatus stands out cleanly in the `1940`s, where Literature fell to `6` and Peace and Physics each dropped to `7`.
+
+## Summary
+
+This tutorial covered [Chapter 15: Extracting data from the web](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/web-scraping.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how to scrape and clean HTML tables from web pages with **rvest**, and how to parse nested JSON files and build HTTP API requests with **jsonlite** and **httr2**.
+
+For interactive CSS selector discovery on complex webpages, read the [SelectorGadget vignette](https://rvest.tidyverse.org/articles/selectorgadget.html) on the **rvest** website. For authentication, pagination, and rate-limit handling when querying web services, read [Wrapping APIs](https://httr2.r-lib.org/articles/wrapping-apis.html) in the **httr2** documentation.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/web-scraping/blob/main/analysis.qmd
+```
+
+###
+
+Before scraping a website or polling an API in your own projects, check the provider's documentation for rate limits, terms of use, and required headers or API keys. Prefer an official JSON or CSV API endpoint over HTML scraping whenever a service provides one, since API schemas break far less often than visual page layouts.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/web-scraping/
+```
+
+###
+
+Raw web tables frequently carry extra characters, inconsistent team or place spellings, and embedded units that simple numeric parsers cannot resolve alone. The next tutorial turns to string processing and regular expressions, which provide general tools for cleaning irregular text scraped from the web.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "web-scraping")
+```

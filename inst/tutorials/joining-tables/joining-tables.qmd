@@ -1,0 +1,1128 @@
+---
+title: "Joining Tables"
+subtitle: "Mutating and filtering joins on 2016 US election and gun murder data, and binding and set operations on Major League Baseball home runs and salaries."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 12
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(dslabs)
+library(Lahman)
+library(ggrepel)
+knitr::opts_chunk$set(out.width = "90%")
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 12: Joining tables](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/joining-tables.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how to combine tables by key columns with mutating and filtering joins in **[dplyr](https://dplyr.tidyverse.org/)** and **[data.table](https://r-datatable.com/)**, and how to stack, bind, and compare tables with binding functions and set operators.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `joining-tables`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Joining Tables"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named joining-tables. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Joining Tables\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+The information we need for a given analysis may not be in just one table. Combining state populations, gun murder counts, election returns, and player salaries requires matching records across separate tables.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads the **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, **[Lahman](https://cdalzell.github.io/Lahman/)**, and **[ggrepel](https://ggrepel.slowkow.com/)**, with `#| message: false` so the startup messages stay out of the rendered page. Install any package you do not have. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads the tidyverse, dslabs, Lahman, and ggrepel, with #| message: false so the startup messages stay out of the rendered page. Install any package you do not have. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(Lahman)
+library(ggrepel)
+```
+
+###
+
+**dslabs** supplies `murders` (2010 FBI gun murder totals and state populations) and `results_us_election_2016` (2016 Electoral College votes and popular vote percentages). **Lahman** supplies Major League Baseball batting, biographical, and salary tables across eras.
+
+## Mutating and filtering joins
+
+The join functions in **dplyr** make sure that two tables are combined so that matching rows sit together. This topic tests mutating and filtering joins on `murders` and `results_us_election_2016` from **dslabs** and plots state gun murder rates against 2016 presidential vote shares.
+
+### Exercise 1
+
+Start a new chunk that prints `head(murders)`, `head(results_us_election_2016)`, and `identical(results_us_election_2016$state, murders$state)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutating-and-filtering-joins-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk that prints head(murders), head(results_us_election_2016), and identical(results_us_election_2016$state, murders$state). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutating-and-filtering-joins-1-answer
+#| echo: true
+head(murders)
+head(results_us_election_2016)
+identical(results_us_election_2016$state, murders$state)
+```
+
+###
+
+Just concatenating these two tables together will not work since the order of the states is not the same (`identical()` returns `FALSE`). `murders` lists its 51 jurisdictions alphabetically starting with Alabama, whereas `results_us_election_2016` orders its 56 rows by Electoral College votes starting with California's 55.
+
+### Exercise 2
+
+Replace the code in that chunk to build two 6-row subsets with partial overlap: `tab_1`, taking rows 1 to 6 of `murders` and keeping `state` and `population`, and `tab_2`, filtering `results_us_election_2016` to Alabama, Alaska, Arizona, California, Connecticut, and Delaware, keeping `state` and `electoral_votes`, and renaming `electoral_votes` to `ev`. Below them, pipe `tab_1` into `left_join(tab_2, by = "state")`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutating-and-filtering-joins-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to build two 6-row subsets with partial overlap: tab_1, taking rows 1 to 6 of murders and keeping state and population, and tab_2, filtering results_us_election_2016 to Alabama, Alaska, Arizona, California, Connecticut, and Delaware, keeping state and electoral_votes, and renaming electoral_votes to ev. Below them, pipe tab_1 into left_join(tab_2, by = \"state\"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutating-and-filtering-joins-2-answer
+#| echo: true
+tab_1 <- murders |>
+  slice(1:6) |>
+  select(state, population)
+
+tab_2 <- results_us_election_2016 |>
+  filter(state %in% c("Alabama", "Alaska", "Arizona",
+                      "California", "Connecticut", "Delaware")) |>
+  select(state, electoral_votes) |>
+  rename(ev = electoral_votes)
+
+tab_1 |>
+  left_join(tab_2, by = "state")
+```
+
+###
+
+In practice, it is not always the case that each row in one table has a matching row in the other. `left_join()` keeps all 6 rows of `tab_1` and fills `ev` with `NA` for Arkansas (`2,915,918`) and Colorado (`5,029,196`) because neither state appears in `tab_2`.
+
+### Exercise 3
+
+Keep `tab_1` and `tab_2`, and replace `left_join()` with `right_join(tab_2, by = "state")`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutating-and-filtering-joins-3
+#| echo: false
+learnr2::question(
+  "Keep tab_1 and tab_2, and replace left_join() with right_join(tab_2, by = \"state\"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutating-and-filtering-joins-3-answer
+#| echo: true
+tab_1 <- murders |>
+  slice(1:6) |>
+  select(state, population)
+
+tab_2 <- results_us_election_2016 |>
+  filter(state %in% c("Alabama", "Alaska", "Arizona",
+                      "California", "Connecticut", "Delaware")) |>
+  select(state, electoral_votes) |>
+  rename(ev = electoral_votes)
+
+tab_1 |>
+  right_join(tab_2, by = "state")
+```
+
+###
+
+If instead of a table with the same rows as the first table we want one with the same rows as the second table, we can use `right_join()`. Now the `NA`s appear in `population` for Connecticut (`7` electoral votes) and Delaware (`3` electoral votes), which belong to `tab_2` but not `tab_1`.
+
+### Exercise 4
+
+Keep `tab_1` and `tab_2`, and replace `right_join()` with two calls: `inner_join(tab_1, tab_2, by = "state")` and `full_join(tab_1, tab_2, by = "state")`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutating-and-filtering-joins-4
+#| echo: false
+learnr2::question(
+  "Keep tab_1 and tab_2, and replace right_join() with two calls: inner_join(tab_1, tab_2, by = \"state\") and full_join(tab_1, tab_2, by = \"state\"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutating-and-filtering-joins-4-answer
+#| echo: true
+tab_1 <- murders |>
+  slice(1:6) |>
+  select(state, population)
+
+tab_2 <- results_us_election_2016 |>
+  filter(state %in% c("Alabama", "Alaska", "Arizona",
+                      "California", "Connecticut", "Delaware")) |>
+  select(state, electoral_votes) |>
+  rename(ev = electoral_votes)
+
+inner_join(tab_1, tab_2, by = "state")
+full_join(tab_1, tab_2, by = "state")
+```
+
+###
+
+If we want to keep only the rows that have information in both tables, we use `inner_join()`, which returns the 4 shared states (Alabama, Alaska, Arizona, and California). If we want to keep all the rows and fill the missing parts with `NA`s, we use `full_join()`, which returns all 8 distinct states across both subsets.
+
+### Exercise 5
+
+Keep `tab_1` and `tab_2`, and replace the two mutating joins with the two filtering joins: `semi_join(tab_1, tab_2, by = "state")` and `anti_join(tab_1, tab_2, by = "state")`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutating-and-filtering-joins-5
+#| echo: false
+learnr2::question(
+  "Keep tab_1 and tab_2, and replace the two mutating joins with the two filtering joins: semi_join(tab_1, tab_2, by = \"state\") and anti_join(tab_1, tab_2, by = \"state\"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutating-and-filtering-joins-5-answer
+#| echo: true
+tab_1 <- murders |>
+  slice(1:6) |>
+  select(state, population)
+
+tab_2 <- results_us_election_2016 |>
+  filter(state %in% c("Alabama", "Alaska", "Arizona",
+                      "California", "Connecticut", "Delaware")) |>
+  select(state, electoral_votes) |>
+  rename(ev = electoral_votes)
+
+semi_join(tab_1, tab_2, by = "state")
+anti_join(tab_1, tab_2, by = "state")
+```
+
+###
+
+The `semi_join()` function keeps the 4 rows of `tab_1` for which we have information in `tab_2` without adding `ev` from `tab_2`. The `anti_join()` function is the opposite of `semi_join()` and isolates the 2 rows of `tab_1`, Arkansas and Colorado, that have no match in `tab_2`.
+
+### Exercise 6
+
+Replace the code in that chunk with `anti_join(results_us_election_2016, murders, by = "state")` to find out why `results_us_election_2016` has 56 rows while `murders` has 51. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutating-and-filtering-joins-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with anti_join(results_us_election_2016, murders, by = \"state\") to find out why results_us_election_2016 has 56 rows while murders has 51. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutating-and-filtering-joins-6-answer
+#| echo: true
+anti_join(results_us_election_2016, murders, by = "state")
+```
+
+###
+
+The 5 extra rows in `results_us_election_2016` are congressional districts: `Maine CD-1`, `Maine CD-2`, `Nebraska CD-1`, `Nebraska CD-2`, and `Nebraska CD-3`, each carrying 1 Electoral College vote. Because Maine and Nebraska split electoral votes by district, their statewide rows in `results_us_election_2016` record only their 2 at-large Senate electoral votes instead of all 4 and 5.
+
+### Exercise 7
+
+Replace the code in that chunk to join all of `murders` with `results_us_election_2016` by `"state"` using `left_join()`, drop the `others` column, rename `electoral_votes` to `ev`, and display the first 6 rows with `head()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutating-and-filtering-joins-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to join all of murders with results_us_election_2016 by \"state\" using left_join(), drop the others column, rename electoral_votes to ev, and display the first 6 rows with head(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutating-and-filtering-joins-7-answer
+#| echo: true
+left_join(murders, results_us_election_2016, by = "state") |>
+  select(-others) |>
+  rename(ev = electoral_votes) |>
+  head()
+```
+
+###
+
+Every jurisdiction in `murders` matches a row in `results_us_election_2016`, pairing California's 37,253,956 residents and 1,257 gun murders with its 55 electoral votes and 61.7% popular vote share for Hillary Clinton. The 5 congressional-district rows in `results_us_election_2016` have no match in `murders` and are dropped by `left_join()`.
+
+### Exercise 8
+
+Replace the code in that chunk to perform the same left join with **data.table**: convert both `murders` and `results_us_election_2016` with `data.table::as.data.table()`, pass them to `merge()` with `by = "state"` and `all.x = TRUE`, and print the first 6 rows with `head()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutating-and-filtering-joins-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to perform the same left join with data.table: convert both murders and results_us_election_2016 with data.table::as.data.table(), pass them to merge() with by = \"state\" and all.x = TRUE, and print the first 6 rows with head(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutating-and-filtering-joins-8-answer
+#| echo: true
+merge(
+  data.table::as.data.table(murders),
+  data.table::as.data.table(results_us_election_2016),
+  by = "state",
+  all.x = TRUE
+) |>
+  head()
+```
+
+###
+
+Instead of defining different functions for the different types of joins, `merge()` uses the logical arguments `all` (full join), `all.x` (left join), and `all.y` (right join). Calling `data.table::as.data.table()` invokes **data.table**'s fast join method without attaching **data.table** and masking `dplyr::first()`, `dplyr::last()`, and `dplyr::between()`.
+
+### Exercise 9
+
+Replace the code in that chunk to pipe `murders` into `left_join(results_us_election_2016, by = "state")`, compute the gun murder rate per 100,000 residents (`rate = round(total / population * 100000, 2)`), round `clinton` and `trump` to 1 decimal place, sort in descending order of `rate`, select `state`, `abb`, `rate`, `electoral_votes`, `clinton`, and `trump`, and keep the top 6 rows with `slice_head(n = 6)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutating-and-filtering-joins-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to pipe murders into left_join(results_us_election_2016, by = \"state\"), compute the gun murder rate per 100,000 residents (rate = round(total / population * 100000, 2)), round clinton and trump to 1 decimal place, sort in descending order of rate, select state, abb, rate, electoral_votes, clinton, and trump, and keep the top 6 rows with slice_head(n = 6). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutating-and-filtering-joins-9-answer
+#| echo: true
+murders |>
+  left_join(results_us_election_2016, by = "state") |>
+  mutate(
+    rate = round(total / population * 100000, 2),
+    clinton = round(clinton, 1),
+    trump = round(trump, 1)
+  ) |>
+  arrange(desc(rate)) |>
+  select(state, abb, rate, electoral_votes, clinton, trump) |>
+  slice_head(n = 6)
+```
+
+###
+
+The District of Columbia recorded 16.45 gun murders per 100,000 residents—more than double second-place Louisiana at 7.74—and gave 90.9% of its 2016 vote to Clinton. Among the five highest-rate states right behind D.C., Trump carried Louisiana (`58.1%`), Missouri (`56.8%`), and South Carolina (`54.9%`), while Clinton carried Maryland (`60.3%`) and Delaware (`53.1%`).
+
+### Exercise 10
+
+Replace the code in that chunk to compare the 50 states (`filter(abb != "DC")`) by 2016 winner: join `murders` and `results_us_election_2016` by `"state"`, exclude `"DC"`, compute `rate = total / population * 100000` and `winner = if_else(clinton > trump, "Clinton", "Trump")`, and summarize `states = n()`, `mean_rate = round(mean(rate), 2)`, and `median_rate = round(median(rate), 2)` grouped `.by = winner`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mutating-and-filtering-joins-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to compare the 50 states (filter(abb != \"DC\")) by 2016 winner: join murders and results_us_election_2016 by \"state\", exclude \"DC\", compute rate = total / population * 100000 and winner = if_else(clinton > trump, \"Clinton\", \"Trump\"), and summarize states = n(), mean_rate = round(mean(rate), 2), and median_rate = round(median(rate), 2) grouped .by = winner. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutating-and-filtering-joins-10-answer
+#| echo: true
+murders |>
+  left_join(results_us_election_2016, by = "state") |>
+  filter(abb != "DC") |>
+  mutate(
+    rate = total / population * 100000,
+    winner = if_else(clinton > trump, "Clinton", "Trump")
+  ) |>
+  summarize(
+    states = n(),
+    mean_rate = round(mean(rate), 2),
+    median_rate = round(median(rate), 2),
+    .by = winner
+  )
+```
+
+###
+
+Across the 50 states, the 30 states won by Trump had a mean gun murder rate of 2.74 per 100,000 (median 2.76), compared with 2.16 per 100,000 (median 2.24) across the 20 states won by Clinton. Including D.C.'s urban outlier of 16.45 in Clinton's column flips the unweighted mean above Trump's (`2.84` versus `2.74`) while barely moving the median (`2.67`).
+
+### Exercise 11
+
+Replace the code in that chunk to join all 51 rows of `murders` with `results_us_election_2016` by `"state"`, compute `rate = total / population * 100000` and `winner = if_else(clinton > trump, "Clinton", "Trump")`, and build a **[ggplot2](https://ggplot2.tidyverse.org/)** scatterplot of `clinton / 100` on the x-axis against `rate` on the y-axis, colored by `winner`, with `geom_text_repel(aes(label = abb), seed = 1)` from **ggrepel**. Set `set.seed(1)` at the top of the chunk. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: mutating-and-filtering-joins-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to join all 51 rows of murders with results_us_election_2016 by \"state\", compute rate = total / population * 100000 and winner = if_else(clinton > trump, \"Clinton\", \"Trump\"), and build a ggplot2 scatterplot of clinton / 100 on the x-axis against rate on the y-axis, colored by winner, with geom_text_repel(aes(label = abb), seed = 1) from ggrepel. Set set.seed(1) at the top of the chunk. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutating-and-filtering-joins-11-answer
+#| echo: true
+#| warning: false
+#| fig-alt: "Scatterplot of rate against clinton / 100 for 50 US states and DC, colored by 2016 winner and labeled with postal abbreviations. DC sits alone in the top right near 0.91 and 16.5, while the 50 states sit below 8 across both sides of 0.50."
+set.seed(1)
+
+murders |>
+  left_join(results_us_election_2016, by = "state") |>
+  mutate(
+    rate = total / population * 100000,
+    winner = if_else(clinton > trump, "Clinton", "Trump")
+  ) |>
+  ggplot(aes(x = clinton / 100, y = rate, color = winner)) +
+  geom_point() +
+  geom_text_repel(aes(label = abb), seed = 1)
+```
+
+###
+
+Plotting all 51 jurisdictions together shows `DC` isolated in the upper-right corner at 90.9% Clinton vote share and 16.45 gun murders per 100,000, while every state sits below 8 per 100,000. `geom_text_repel()` nudges overlapping postal abbreviations apart so crowded states between 1 and 4 per 100,000 stay readable.
+
+### Exercise 12
+
+Improve the plot. Format the x-axis as percentages with `scales::label_percent()` from **[scales](https://scales.r-lib.org/)**, color Clinton blue (`"#2b6cb0"`) and Trump red (`"#c53030"`) with `scale_color_manual()`, and give the legend the title `"2016 State Winner"`. Add a title, human-readable axis labels with units, a subtitle stating the main takeaway, and a caption naming the source and years. Give the plot a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: mutating-and-filtering-joins-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Format the x-axis as percentages with scales::label_percent() from scales, color Clinton blue (\"#2b6cb0\") and Trump red (\"#c53030\") with scale_color_manual(), and give the legend the title \"2016 State Winner\". Add a title, human-readable axis labels with units, a subtitle stating the main takeaway, and a caption naming the source and years. Give the plot a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mutating-and-filtering-joins-12-answer
+#| echo: true
+#| warning: false
+#| fig-alt: "Scatterplot of 2010 gun murders per 100,000 residents against Hillary Clinton's 2016 popular vote share across 50 US states and Washington, D.C., colored blue for Clinton-won jurisdictions and red for Trump-won states. Washington, D.C. stands far above every state at 16.5 per 100,000 and 90.9% for Clinton, while gun murder rates across the 50 states show almost no relationship with vote share."
+set.seed(1)
+
+murders |>
+  left_join(results_us_election_2016, by = "state") |>
+  mutate(
+    rate = total / population * 100000,
+    winner = if_else(clinton > trump, "Clinton", "Trump")
+  ) |>
+  ggplot(aes(x = clinton / 100, y = rate, color = winner)) +
+  geom_point(size = 2) +
+  geom_text_repel(aes(label = abb), size = 3, seed = 1, show.legend = FALSE) +
+  scale_x_continuous(labels = scales::label_percent()) +
+  scale_color_manual(values = c(Clinton = "#2b6cb0", Trump = "#c53030")) +
+  theme_minimal() +
+  labs(
+    title = "Gun Murder Rate and 2016 Presidential Vote Share by State",
+    subtitle = "Across the 50 states, gun murder rates vary little with vote share,\nwhile D.C. stands alone at 16.5 per 100,000",
+    x = "Clinton Popular Vote Share (2016)",
+    y = "Gun Murders per 100,000 Residents (2010)",
+    color = "2016 State Winner",
+    caption = "Source: dslabs package (FBI Uniform Crime Reports, 2010, and 2016 US presidential election returns)"
+  )
+```
+
+###
+
+Across the 50 states alone, gun murder rate and Clinton's vote share have a correlation of just `0.11`, whereas adding D.C. jumps the correlation to `0.49`. Dividing `clinton` by `100` keeps the underlying variable as a proportion while `scales::label_percent()` formats the axis ticks from `25%` to `90%`.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Join US gun murders and 2016 election results
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: mutating-and-filtering-joins-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Join US gun murders and 2016 election results In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+8b2d4f1 (HEAD -> main, origin/main) Join US gun murders and 2016 election results
+4a9c1e3 Load packages and configure YAML
+1f70b2d Initial commit
+```
+
+###
+
+If you know SQL, the approach and syntax of **dplyr**'s mutating joins match `LEFT JOIN`, `RIGHT JOIN`, `INNER JOIN`, and `FULL OUTER JOIN`. Committing after finishing your first graphic gives you a clean checkpoint before starting the baseball analysis.
+
+## Binding and set operations
+
+Unlike the join functions, binding functions combine datasets by position or column name without matching on a key, while **dplyr**'s set operators compare whole rows across tables. This topic applies binding, set operations, and multi-key joins to `Batting`, `People`, and `Salaries` from **Lahman** to track Major League Baseball home run leaders and player salaries from 1985 to 2016.
+
+### Exercise 1
+
+Start a new chunk that finds the top 10 home run hitters of 2016 and attaches their names: filter `Batting` to `yearID == 2016`, arrange by `desc(HR)`, take rows 1 to 10 with `slice(1:10)`, join `People` with `left_join(People, by = "playerID")`, and select `playerID`, `nameFirst`, `nameLast`, `teamID`, and `HR`. Pipe into `as_tibble()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: binding-and-set-operations-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk that finds the top 10 home run hitters of 2016 and attaches their names: filter Batting to yearID == 2016, arrange by desc(HR), take rows 1 to 10 with slice(1:10), join People with left_join(People, by = \"playerID\"), and select playerID, nameFirst, nameLast, teamID, and HR. Pipe into as_tibble(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: binding-and-set-operations-1-answer
+#| echo: true
+Batting |>
+  filter(yearID == 2016) |>
+  arrange(desc(HR)) |>
+  slice(1:10) |>
+  left_join(People, by = "playerID") |>
+  select(playerID, nameFirst, nameLast, teamID, HR) |>
+  as_tibble()
+```
+
+###
+
+`Batting` records season batting totals by `playerID` without names, while `People` stores biographical rows for 24,270 players. Joining on `playerID` shows that Mark Trumbo of Baltimore (`BAL`) led Major League Baseball in 2016 with 47 home runs, followed by Nelson Cruz of Seattle (`SEA`) with 43.
+
+### Exercise 2
+
+Replace the code in that chunk to save that 10-row table as `top_2016`, then filter `Salaries` to `yearID == 2016`, pipe into `right_join(top_2016, by = "playerID")`, select `nameFirst`, `nameLast`, `teamID = teamID.y`, `HR`, and `salary`, arrange by `desc(salary)`, and convert with `as_tibble()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: binding-and-set-operations-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to save that 10-row table as top_2016, then filter Salaries to yearID == 2016, pipe into right_join(top_2016, by = \"playerID\"), select nameFirst, nameLast, teamID = teamID.y, HR, and salary, arrange by desc(salary), and convert with as_tibble(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: binding-and-set-operations-2-answer
+#| echo: true
+top_2016 <- Batting |>
+  filter(yearID == 2016) |>
+  arrange(desc(HR)) |>
+  slice(1:10) |>
+  left_join(People, by = "playerID") |>
+  select(playerID, nameFirst, nameLast, teamID, HR)
+
+Salaries |>
+  filter(yearID == 2016) |>
+  right_join(top_2016, by = "playerID") |>
+  select(nameFirst, nameLast, teamID = teamID.y, HR, salary) |>
+  arrange(desc(salary)) |>
+  as_tibble()
+```
+
+###
+
+Salaries change every season, so filtering `Salaries` to `yearID == 2016` before `right_join()` attaches only 2016 pay to the 10 home run leaders. Their 2016 salaries varied nearly 46-fold, from Robinson Cano's \$24,000,000 with Seattle down to pre-arbitration hitter Khris Davis's \$524,500 with Oakland (`OAK`) despite his 42 home runs.
+
+### Exercise 3
+
+Replace the code in that chunk to practice `bind_cols()`: first call `bind_cols(a = 1:3, b = 4:6)`, and below it split `top_2016` into `part_1 <- top_2016 |> select(playerID, nameFirst, nameLast)` and `part_2 <- top_2016 |> select(teamID, HR)` and recombine them with `bind_cols(part_1, part_2) |> as_tibble()`. Keep the definition of `top_2016` at the top. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: binding-and-set-operations-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to practice bind_cols(): first call bind_cols(a = 1:3, b = 4:6), and below it split top_2016 into part_1 <- top_2016 |> select(playerID, nameFirst, nameLast) and part_2 <- top_2016 |> select(teamID, HR) and recombine them with bind_cols(part_1, part_2) |> as_tibble(). Keep the definition of top_2016 at the top. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: binding-and-set-operations-3-answer
+#| echo: true
+top_2016 <- Batting |>
+  filter(yearID == 2016) |>
+  arrange(desc(HR)) |>
+  slice(1:10) |>
+  left_join(People, by = "playerID") |>
+  select(playerID, nameFirst, nameLast, teamID, HR)
+
+bind_cols(a = 1:3, b = 4:6)
+
+part_1 <- top_2016 |> select(playerID, nameFirst, nameLast)
+part_2 <- top_2016 |> select(teamID, HR)
+bind_cols(part_1, part_2) |>
+  as_tibble()
+```
+
+###
+
+The **dplyr** function `bind_cols()` binds objects side by side by row position and throws an error if their row counts do not match. An important difference from base R's `cbind()` is that `cbind()` can return a matrix or array, whereas `bind_cols()` always produces a tibble.
+
+### Exercise 4
+
+Replace the code in that chunk to compare the top 5 home run seasons of 1986 and 2016 with `bind_rows()`: create `leaders_1986` (`Batting |> filter(yearID == 1986) |> slice_max(HR, n = 5, with_ties = FALSE) |> select(yearID, playerID, teamID, HR)`) and `leaders_2016` (the same for `2016`), stack them with `bind_rows(leaders_1986, leaders_2016)`, join `People` with `left_join()` on `"playerID"` to add `nameFirst` and `nameLast`, and pipe into `as_tibble()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: binding-and-set-operations-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to compare the top 5 home run seasons of 1986 and 2016 with bind_rows(): create leaders_1986 (Batting |> filter(yearID == 1986) |> slice_max(HR, n = 5, with_ties = FALSE) |> select(yearID, playerID, teamID, HR)) and leaders_2016 (the same for 2016), stack them with bind_rows(leaders_1986, leaders_2016), join People with left_join() on \"playerID\" to add nameFirst and nameLast, and pipe into as_tibble(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: binding-and-set-operations-4-answer
+#| echo: true
+leaders_1986 <- Batting |>
+  filter(yearID == 1986) |>
+  slice_max(HR, n = 5, with_ties = FALSE) |>
+  select(yearID, playerID, teamID, HR)
+
+leaders_2016 <- Batting |>
+  filter(yearID == 2016) |>
+  slice_max(HR, n = 5, with_ties = FALSE) |>
+  select(yearID, playerID, teamID, HR)
+
+bind_rows(leaders_1986, leaders_2016) |>
+  left_join(People |> select(playerID, nameFirst, nameLast), by = "playerID") |>
+  as_tibble()
+```
+
+###
+
+The `bind_rows()` function is similar to `bind_cols()`, but stacks rows vertically like base R's `rbind()` while matching columns by name. Every top-five slugger in 2016 hit at least 42 home runs, topping 1986 leader Jesse Barfield's 40 for Toronto (`TOR`) and Mike Schmidt's 37 for Philadelphia (`PHI`).
+
+### Exercise 5
+
+Replace the code in that chunk to test set operators on numeric vectors: call `intersect(1:10, 6:15)`, `union(1:10, 6:15)`, `setdiff(1:10, 6:15)`, `setdiff(6:15, 1:10)`, and `setequal(1:5, 5:1)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: binding-and-set-operations-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to test set operators on numeric vectors: call intersect(1:10, 6:15), union(1:10, 6:15), setdiff(1:10, 6:15), setdiff(6:15, 1:10), and setequal(1:5, 5:1). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: binding-and-set-operations-5-answer
+#| echo: true
+intersect(1:10, 6:15)
+union(1:10, 6:15)
+setdiff(1:10, 6:15)
+setdiff(6:15, 1:10)
+setequal(1:5, 5:1)
+```
+
+###
+
+On vectors, `intersect()` returns the 5 shared values `6` through `10` and `union()` returns all 15 unique values `1` through `15`. Unlike `intersect()` and `union()`, `setdiff()` is not symmetric (`1:5` versus `11:15`), while `setequal()` tells us whether two sets contain the same elements regardless of order (`TRUE`).
+
+### Exercise 6
+
+Replace the code in that chunk to apply `dplyr::intersect()` and `dplyr::union()` to data frames of the top 10 home run hitters in 2015 and 2016: for each season (`hr_2015` and `hr_2016`), filter `Batting` to that `yearID`, sum `HR` `.by = playerID`, keep the top 10 with `slice_max(HR, n = 10, with_ties = FALSE)`, join `People` on `"playerID"`, and select `playerID`, `nameFirst`, and `nameLast`. Below them, call `dplyr::intersect(hr_2015, hr_2016)` and `nrow(dplyr::union(hr_2015, hr_2016))`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: binding-and-set-operations-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to apply dplyr::intersect() and dplyr::union() to data frames of the top 10 home run hitters in 2015 and 2016: for each season (hr_2015 and hr_2016), filter Batting to that yearID, sum HR .by = playerID, keep the top 10 with slice_max(HR, n = 10, with_ties = FALSE), join People on \"playerID\", and select playerID, nameFirst, and nameLast. Below them, call dplyr::intersect(hr_2015, hr_2016) and nrow(dplyr::union(hr_2015, hr_2016)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: binding-and-set-operations-6-answer
+#| echo: true
+hr_2015 <- Batting |>
+  filter(yearID == 2015) |>
+  summarize(HR = sum(HR), .by = playerID) |>
+  slice_max(HR, n = 10, with_ties = FALSE) |>
+  left_join(People, by = "playerID") |>
+  select(playerID, nameFirst, nameLast)
+
+hr_2016 <- Batting |>
+  filter(yearID == 2016) |>
+  summarize(HR = sum(HR), .by = playerID) |>
+  slice_max(HR, n = 10, with_ties = FALSE) |>
+  left_join(People, by = "playerID") |>
+  select(playerID, nameFirst, nameLast)
+
+dplyr::intersect(hr_2015, hr_2016)
+nrow(dplyr::union(hr_2015, hr_2016))
+```
+
+###
+
+When **dplyr** is loaded, `dplyr::intersect()` and `dplyr::union()` work directly on tables with identical column names. Only 3 hitters—Nelson Cruz, Nolan Arenado, and Edwin Encarnacion—made the top 10 in both 2015 and 2016, so `dplyr::union()` deduplicates the two 10-row tables into 17 unique players.
+
+### Exercise 7
+
+Keep `hr_2015` and `hr_2016`, and replace the two calls below them with `dplyr::setdiff(hr_2016, hr_2015)`, `dplyr::setequal(hr_2015, hr_2016)`, and `dplyr::setequal(hr_2016, hr_2016 |> arrange(nameLast))`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: binding-and-set-operations-7
+#| echo: false
+learnr2::question(
+  "Keep hr_2015 and hr_2016, and replace the two calls below them with dplyr::setdiff(hr_2016, hr_2015), dplyr::setequal(hr_2015, hr_2016), and dplyr::setequal(hr_2016, hr_2016 |> arrange(nameLast)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: binding-and-set-operations-7-answer
+#| echo: true
+hr_2015 <- Batting |>
+  filter(yearID == 2015) |>
+  summarize(HR = sum(HR), .by = playerID) |>
+  slice_max(HR, n = 10, with_ties = FALSE) |>
+  left_join(People, by = "playerID") |>
+  select(playerID, nameFirst, nameLast)
+
+hr_2016 <- Batting |>
+  filter(yearID == 2016) |>
+  summarize(HR = sum(HR), .by = playerID) |>
+  slice_max(HR, n = 10, with_ties = FALSE) |>
+  left_join(People, by = "playerID") |>
+  select(playerID, nameFirst, nameLast)
+
+dplyr::setdiff(hr_2016, hr_2015)
+dplyr::setequal(hr_2015, hr_2016)
+dplyr::setequal(hr_2016, hr_2016 |> arrange(nameLast))
+```
+
+###
+
+`dplyr::setdiff(hr_2016, hr_2015)` returns the 7 hitters who entered the top 10 in 2016 after missing it in 2015, led by Mark Trumbo and Khris Davis. The **dplyr** version of `setequal()` checks whether two data frames hold the exact same rows regardless of row or column order, returning `FALSE` across years and `TRUE` when `hr_2016` is reordered by last name.
+
+### Exercise 8
+
+Replace the code in that chunk to join batting totals and annual salaries across all 32 seasons covered by `Salaries` (`1985` to `2016`): filter `Batting` to `yearID >= 1985 & yearID <= 2016`, sum `HR` and `AB` `.by = c(playerID, yearID)`, keep regular hitters with `AB >= 300`, `inner_join()` with `Salaries` summed `.by = c(playerID, yearID)` using `by = c("playerID", "yearID")`, and convert with `as_tibble()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: binding-and-set-operations-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to join batting totals and annual salaries across all 32 seasons covered by Salaries (1985 to 2016): filter Batting to yearID >= 1985 & yearID <= 2016, sum HR and AB .by = c(playerID, yearID), keep regular hitters with AB >= 300, inner_join() with Salaries summed .by = c(playerID, yearID) using by = c(\"playerID\", \"yearID\"), and convert with as_tibble(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: binding-and-set-operations-8-answer
+#| echo: true
+Batting |>
+  filter(yearID >= 1985, yearID <= 2016) |>
+  summarize(HR = sum(HR), AB = sum(AB), .by = c(playerID, yearID)) |>
+  filter(AB >= 300) |>
+  inner_join(
+    Salaries |> summarize(salary = sum(salary), .by = c(playerID, yearID)),
+    by = c("playerID", "yearID")
+  ) |>
+  as_tibble()
+```
+
+###
+
+Players traded mid-season occupy multiple `stint` rows in `Batting` for a single year, so summing `.by = c(playerID, yearID)` before joining prevents duplicate keys from multiplying rows. Matching on `by = c("playerID", "yearID")` links 7,298 regular hitter seasons (`AB >= 300`) to their salaries across the entire 1985–2016 window tracked by `Salaries`.
+
+### Exercise 9
+
+Extend that pipeline to classify each player-season with `power = if_else(HR >= 20, "20+ home runs", "Under 20 home runs")`, compute `median_salary = median(salary)` and `players = n()` grouped `.by = c(yearID, power)`, filter to `yearID %in% c(1985, 1995, 2005, 2016)`, and arrange by `yearID` and `power`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: binding-and-set-operations-9
+#| echo: false
+learnr2::question(
+  "Extend that pipeline to classify each player-season with power = if_else(HR >= 20, \"20+ home runs\", \"Under 20 home runs\"), compute median_salary = median(salary) and players = n() grouped .by = c(yearID, power), filter to yearID %in% c(1985, 1995, 2005, 2016), and arrange by yearID and power. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: binding-and-set-operations-9-answer
+#| echo: true
+Batting |>
+  filter(yearID >= 1985, yearID <= 2016) |>
+  summarize(HR = sum(HR), AB = sum(AB), .by = c(playerID, yearID)) |>
+  filter(AB >= 300) |>
+  inner_join(
+    Salaries |> summarize(salary = sum(salary), .by = c(playerID, yearID)),
+    by = c("playerID", "yearID")
+  ) |>
+  mutate(power = if_else(HR >= 20, "20+ home runs", "Under 20 home runs")) |>
+  summarize(
+    median_salary = median(salary),
+    players = n(),
+    .by = c(yearID, power)
+  ) |>
+  filter(yearID %in% c(1985, 1995, 2005, 2016)) |>
+  arrange(yearID, power)
+```
+
+###
+
+In 1985, regulars hitting 20 or more home runs earned a median salary of \$766,667 (`n = 57`), compared with \$476,250 (`n = 140`) for regulars under 20 home runs. By 2016, the median salary for 20-home-run hitters climbed to \$6,000,000 (`n = 106`), nearly double the \$3,075,000 median (`n = 126`) for regulars below 20 home runs.
+
+### Exercise 10
+
+Remove the `filter(yearID %in% ...)` and `arrange()` steps so all 32 seasons from 1985 to 2016 stay in the summary, and pipe into `ggplot(aes(x = yearID, y = median_salary, color = power)) + geom_line()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: binding-and-set-operations-10
+#| echo: false
+learnr2::question(
+  "Remove the filter(yearID %in% ...) and arrange() steps so all 32 seasons from 1985 to 2016 stay in the summary, and pipe into ggplot(aes(x = yearID, y = median_salary, color = power)) + geom_line(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: binding-and-set-operations-10-answer
+#| echo: true
+#| fig-alt: "Line chart of median_salary against yearID from 1985 to 2016, with one line for 20+ home runs and one for Under 20 home runs. Both lines climb over time, with the 20+ home runs line rising much faster to 6,000,000 in 2016 while Under 20 home runs reaches about 3,075,000."
+Batting |>
+  filter(yearID >= 1985, yearID <= 2016) |>
+  summarize(HR = sum(HR), AB = sum(AB), .by = c(playerID, yearID)) |>
+  filter(AB >= 300) |>
+  inner_join(
+    Salaries |> summarize(salary = sum(salary), .by = c(playerID, yearID)),
+    by = c("playerID", "yearID")
+  ) |>
+  mutate(power = if_else(HR >= 20, "20+ home runs", "Under 20 home runs")) |>
+  summarize(
+    median_salary = median(salary),
+    .by = c(yearID, power)
+  ) |>
+  ggplot(aes(x = yearID, y = median_salary, color = power)) +
+  geom_line()
+```
+
+###
+
+Both median salary curves climb steadily after 1990, with power hitters pulling millions of dollars ahead of other everyday batters. Raw dollar numbers on the y-axis print in scientific notation (`2e+06`, `6e+06`), obscuring the exact dollar gap.
+
+### Exercise 11
+
+Improve the plot. Format the y-axis in millions of dollars with `scales::label_dollar(scale = 1e-6, suffix = "M")`, drop the legend title (`color = NULL`), and add a title, human-readable axis titles, a subtitle stating the main takeaway and sample size (`n = 7,298` regular player-seasons with `300+` at-bats), and a caption naming the source and year range. Give the plot a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: binding-and-set-operations-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Format the y-axis in millions of dollars with scales::label_dollar(scale = 1e-6, suffix = \"M\"), drop the legend title (color = NULL), and add a title, human-readable axis titles, a subtitle stating the main takeaway and sample size (n = 7,298 regular player-seasons with 300+ at-bats), and a caption naming the source and year range. Give the plot a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: binding-and-set-operations-11-answer
+#| echo: true
+#| fig-alt: "Line chart of median annual salary in millions of dollars from 1985 to 2016 for Major League Baseball hitters with at least 300 at-bats, comparing hitters with 20+ home runs against hitters under 20 home runs. Median pay for 20+ home run hitters rose from under $0.8M in 1985 to $6.0M in 2016, nearly double the $3.1M median for other regulars."
+Batting |>
+  filter(yearID >= 1985, yearID <= 2016) |>
+  summarize(HR = sum(HR), AB = sum(AB), .by = c(playerID, yearID)) |>
+  filter(AB >= 300) |>
+  inner_join(
+    Salaries |> summarize(salary = sum(salary), .by = c(playerID, yearID)),
+    by = c("playerID", "yearID")
+  ) |>
+  mutate(power = if_else(HR >= 20, "20+ home runs", "Under 20 home runs")) |>
+  summarize(
+    median_salary = median(salary),
+    .by = c(yearID, power)
+  ) |>
+  ggplot(aes(x = yearID, y = median_salary, color = power)) +
+  geom_line(linewidth = 0.9) +
+  scale_y_continuous(labels = scales::label_dollar(scale = 1e-6, suffix = "M")) +
+  theme_minimal() +
+  labs(
+    title = "Median MLB Hitter Salary by Season and Home Run Tier",
+    subtitle = "Sluggers with 20+ home runs reached a $6.0M median by 2016, nearly double other regulars\n(n = 7,298 player-seasons with 300+ at-bats)",
+    x = "Season",
+    y = "Median Salary",
+    color = NULL,
+    caption = "Source: Lahman Baseball Database (Batting and Salaries tables), 1985–2016"
+  )
+```
+
+###
+
+Because `scales::label_dollar(scale = 1e-6, suffix = "M")` puts \$0M through \$6M directly on the y-axis ticks, the axis title needs only `"Median Salary"`. Notice the temporary spike in 1994 (\$3.58M), when an August players' strike shortened the season and left only 32 elite power hitters above 300 at-bats.
+
+## Summary
+
+This tutorial covered [Chapter 12: Joining tables](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/joining-tables.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how to combine tables by key columns with mutating and filtering joins in **dplyr** and **data.table**, and how to stack, bind, and compare tables with binding functions and set operators.
+
+For inequality, rolling, and overlap joins built with `join_by()`, read the [Two-table verbs](https://dplyr.tidyverse.org/articles/two-table.html) vignette on the **dplyr** documentation site and the [Joins](https://r4ds.hadley.nz/joins.html) chapter of *R for Data Science*.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/joining-tables/blob/main/analysis.qmd
+```
+
+###
+
+Before trusting any mutating join, check unmatched keys with `anti_join()` and check duplicate keys by grouping on the join columns. Those two checks caught Maine and Nebraska's 5 congressional-district rows in `results_us_election_2016` and multi-team player stints in `Batting`.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/joining-tables/
+```
+
+###
+
+Joining tables turns separate reference files—crime counts, election returns, batting lines, and salary records—into a single tidy dataset ready for **ggplot2**. Whenever two tables already share identical columns rather than a lookup key, `bind_rows()` and **dplyr**'s set operations combine or compare their rows directly.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "joining-tables")
+```

@@ -1,0 +1,1060 @@
+---
+title: "data.table"
+subtitle: "Refining and subsetting US gun murders in place by reference, and grouping NHANES blood pressure across age decades to uncover a late-life sex crossover."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 5
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(data.table)
+library(dslabs)
+library(NHANES)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 5: data.table](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/data-table.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how **[data.table](https://rdatatable.gitlab.io/data.table/)** selects columns, updates variables in place by reference, and subsets rows on 2010 US gun murders from **[dslabs](https://cran.r-project.org/package=dslabs)**, and how it groups, summarizes, and sorts survey blood pressure readings across age decades in **[NHANES](https://cran.r-project.org/package=NHANES)**.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `data-table`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"data.table"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named data-table. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"data.table\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+While **[tidyverse](https://www.tidyverse.org/)** packages offer readability that is beneficial for beginners, **data.table** is widely used in the R community because it is fast and handles large datasets with minimal memory overhead. Saving your work in `analysis.qmd` keeps every step reproducible from scratch on each render.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **tidyverse**, **data.table**, **dslabs**, and **NHANES**, with `#| message: false` so the startup messages stay out of the rendered page. Install any package you do not yet have. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, data.table, dslabs, and NHANES, with #| message: false so the startup messages stay out of the rendered page. Install any package you do not yet have. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(data.table)
+library(dslabs)
+library(NHANES)
+```
+
+###
+
+**data.table** is a separate package with its own compact `[i, j, by]` bracket grammar for the tasks **[dplyr](https://dplyr.tidyverse.org/)** handles with `filter()`, `select()`, `mutate()`, `group_by()`, and `summarize()`. Loading **data.table** alongside **tidyverse** emits startup notes about shared function names such as `first()`, `last()`, and `between()`, which `#| message: false` keeps off your rendered page.
+
+## Refining data tables on US gun murders
+
+**data.table** expresses column selection, in-place mutation, and row filtering inside square brackets while avoiding unnecessary copies of large objects in memory. This topic converts `murders` from **dslabs** into a `data.table`, explores reference versus copy semantics, filters state gun murder rates per 100,000 residents, and plots regional differences across the 50 states and the District of Columbia.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that converts `murders` into a `data.table` object named `murders_dt` with `as.data.table()` and displays its first six rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: refining-data-tables-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that converts murders into a data.table object named murders_dt with as.data.table() and displays its first six rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: refining-data-tables-1-answer
+#| echo: true
+murders_dt <- as.data.table(murders)
+head(murders_dt)
+```
+
+###
+
+The first step when using **data.table** is to convert the data frame into a `data.table` object with `as.data.table()`, because without this initial step most **data.table** bracket approaches will not work. Beneath each column header, `murders_dt` prints its storage type (`<char>`, `<fctr>`, `<num>`), ranging in these first six rows from Alaska's 710,231 residents and 19 gun murders to California's 37,253,956 residents and 1,257 murders.
+
+### Exercise 2
+
+Replace the code in the working chunk so that it creates `murders_dt` with `as.data.table(murders)` and selects only `state`, `abb`, and `region` for rows `1:6` using **data.table**'s `.()` column notation. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: refining-data-tables-2
+#| echo: false
+learnr2::question(
+  "Replace the code in the working chunk so that it creates murders_dt with as.data.table(murders) and selects only state, abb, and region for rows 1:6 using data.table's .() column notation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: refining-data-tables-2-answer
+#| echo: true
+murders_dt <- as.data.table(murders)
+murders_dt[1:6, .(state, abb, region)]
+```
+
+###
+
+Selecting in **data.table** works like subsetting matrices, and the `.()` notation alerts R that variables inside the parentheses are column names rather than objects in your R environment. Among these first six jurisdictions, four (`Alaska`, `Arizona`, `California`, and `Colorado`) belong to the `West` and two (`Alabama` and `Arkansas`) belong to the `South`.
+
+### Exercise 3
+
+Replace the code in the working chunk so that it creates `murders_dt`, adds a `rate` column in place (`total / population * 100000`) using `:=` without reassigning `murders_dt`, and displays `state`, `abb`, `region`, `total`, and `rate` rounded to two decimal places for the first six rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: refining-data-tables-3
+#| echo: false
+learnr2::question(
+  "Replace the code in the working chunk so that it creates murders_dt, adds a rate column in place (total / population * 100000) using := without reassigning murders_dt, and displays state, abb, region, total, and rate rounded to two decimal places for the first six rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: refining-data-tables-3-answer
+#| echo: true
+murders_dt <- as.data.table(murders)
+murders_dt[, rate := total / population * 100000]
+murders_dt[1:6, .(state, abb, region, total, rate = round(rate, 2))]
+```
+
+###
+
+**data.table** uses `:=` to update by reference without a new `<-` assignment, which helps with large datasets that take up most of your computer's memory. Adjusting for population shows that California's 1,257 murders correspond to a rate of `3.37` per 100,000 residents, below Arizona's `3.63` and well above Colorado's `1.29`.
+
+### Exercise 4
+
+Replace the code in the working chunk so that it creates `murders_dt`, defines both `rate` (`total / population * 100000`) and `rank` (`rank(-total / population)`, from highest rate `1` to lowest `51`) in a single in-place `":="()` call, and subsets to rows with `rank <= 5`, showing `state`, `region`, `rate` rounded to two decimal places, and `rank`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: refining-data-tables-4
+#| echo: false
+learnr2::question(
+  "Replace the code in the working chunk so that it creates murders_dt, defines both rate (total / population * 100000) and rank (rank(-total / population), from highest rate 1 to lowest 51) in a single in-place \":=\"() call, and subsets to rows with rank <= 5, showing state, region, rate rounded to two decimal places, and rank. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: refining-data-tables-4-answer
+#| echo: true
+murders_dt <- as.data.table(murders)
+murders_dt[, ":="(
+  rate = total / population * 100000,
+  rank = rank(-total / population)
+)]
+murders_dt[rank <= 5, .(state, region, rate = round(rate, 2), rank)]
+```
+
+###
+
+Passing multiple named arguments to `":="()` adds several columns in one in-place pass, using `total` and `population` directly without quotes. Four of the top five jurisdictions (`District of Columbia` at `16.45`, `Louisiana` at `7.74`, `Maryland` at `5.07`, and `South Carolina` at `4.48`) are in the `South`, joined only by `Missouri` (`5.36`, rank `3`) in `North Central`.
+
+### Exercise 5
+
+Test how **data.table**'s update-by-reference behavior affects assigned variable names. Replace the code in the working chunk so that it creates `x <- data.table(a = 1)`, assigns `y <- x`, updates `x` in place so `a` becomes `2` with `x[, a := 2]`, and prints `y`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: refining-data-tables-5
+#| echo: false
+learnr2::question(
+  "Test how data.table's update-by-reference behavior affects assigned variable names. Replace the code in the working chunk so that it creates x <- data.table(a = 1), assigns y <- x, updates x in place so a becomes 2 with x[, a := 2], and prints y. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: refining-data-tables-5-answer
+#| echo: true
+x <- data.table(a = 1)
+y <- x
+x[, a := 2]
+y
+```
+
+###
+
+Because **data.table** is designed to avoid wasting memory, `y <- x` does not allocate a new table and instead makes `y` another name referencing `x`. The `:=` operator modifies `x` by reference in place, so no copy is triggered and `y` prints `a` equal to `2` even though `y` never appeared on the left-hand side of an update.
+
+### Exercise 6
+
+Modify that example so `y` is created with `copy(x)` before `x[, a := 2]` runs, and print `y` to confirm that `y` stays unchanged. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: refining-data-tables-6
+#| echo: false
+learnr2::question(
+  "Modify that example so y is created with copy(x) before x[, a := 2] runs, and print y to confirm that y stays unchanged. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: refining-data-tables-6-answer
+#| echo: true
+x <- data.table(a = 1)
+y <- copy(x)
+x[, a := 2]
+y
+```
+
+###
+
+Calling `copy()` forces the creation of a distinct object in memory, so `y` retains `a = 1` when `x` is updated to `2`. When converting an existing data frame, `as.data.table()` likewise makes a copy, whereas `setDT()` converts a large data frame into a `data.table` in place without duplicating memory.
+
+### Exercise 7
+
+Return to `murders` using zero-copy conversion. Replace the code in the working chunk so that it copies `murders` into `murders_dt` with `copy()`, converts `murders_dt` in place with `setDT()`, adds `rate` (`total / population * 100000`) in place, and combines row filtering and column selection in one `[i, j]` call to show `state`, `region`, `total`, and `rate` rounded to two decimal places for jurisdictions with `rate <= 0.7`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: refining-data-tables-7
+#| echo: false
+learnr2::question(
+  "Return to murders using zero-copy conversion. Replace the code in the working chunk so that it copies murders into murders_dt with copy(), converts murders_dt in place with setDT(), adds rate (total / population * 100000) in place, and combines row filtering and column selection in one [i, j] call to show state, region, total, and rate rounded to two decimal places for jurisdictions with rate <= 0.7. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: refining-data-tables-7-answer
+#| echo: true
+murders_dt <- copy(murders)
+setDT(murders_dt)
+murders_dt[, rate := total / population * 100000]
+murders_dt[rate <= 0.7, .(state, region, total, rate = round(rate, 2))]
+```
+
+###
+
+Combining the row condition `rate <= 0.7` in `i` and column selection `.()` in `j` produces a more compact command than chaining `filter()` and `select()` in **dplyr**. Only five states had 2010 gun murder rates at or below `0.70` per 100,000, led by `Vermont` at `0.32` (2 murders) and `New Hampshire` at `0.38` (5 murders).
+
+### Exercise 8
+
+Compare regional state counts using `!=` and `%in%` row filters on `murders_dt`. Replace the code in the working chunk so that it creates `murders_dt <- as.data.table(murders)`, subsets `no_south` to rows where `region != "South"` and `murders_nw` to rows where `region %in% c("Northeast", "West")`, and prints a one-row `data.table` with `all_jurisdictions`, `outside_south`, and `northeast_or_west` giving `nrow()` of each table. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: refining-data-tables-8
+#| echo: false
+learnr2::question(
+  "Compare regional state counts using != and %in% row filters on murders_dt. Replace the code in the working chunk so that it creates murders_dt <- as.data.table(murders), subsets no_south to rows where region != \"South\" and murders_nw to rows where region %in% c(\"Northeast\", \"West\"), and prints a one-row data.table with all_jurisdictions, outside_south, and northeast_or_west giving nrow() of each table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: refining-data-tables-8-answer
+#| echo: true
+murders_dt <- as.data.table(murders)
+no_south <- murders_dt[region != "South"]
+murders_nw <- murders_dt[region %in% c("Northeast", "West")]
+
+data.table(
+  all_jurisdictions = nrow(murders_dt),
+  outside_south = nrow(no_south),
+  northeast_or_west = nrow(murders_nw)
+)
+```
+
+###
+
+Logical operators such as `!=` and `%in%` evaluate directly against column names inside `murders_dt[...]`. Removing the 17 Southern jurisdictions from the `51` total rows leaves `34` states in `no_south`, and keeping only the Northeast (9) and West (13) leaves `22` states in `murders_nw`, meaning `North Central` accounts for the remaining 12 states.
+
+### Exercise 9
+
+Suppose a reader wants states in the `Northeast` or `West` where the gun murder rate is strictly below `1` per 100,000. Replace the code in the working chunk so that it creates `murders_dt` with `rate` and `rank` added in place, builds `my_states` by filtering for `region %in% c("Northeast", "West") & rate < 1` while selecting `state`, `region`, `rate` rounded to two decimal places, and `rank`, and prints `my_states`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: refining-data-tables-9
+#| echo: false
+learnr2::question(
+  "Suppose a reader wants states in the Northeast or West where the gun murder rate is strictly below 1 per 100,000. Replace the code in the working chunk so that it creates murders_dt with rate and rank added in place, builds my_states by filtering for region %in% c(\"Northeast\", \"West\") & rate < 1 while selecting state, region, rate rounded to two decimal places, and rank, and prints my_states. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: refining-data-tables-9-answer
+#| echo: true
+murders_dt <- as.data.table(murders)
+murders_dt[, ":="(
+  rate = total / population * 100000,
+  rank = rank(-total / population)
+)]
+
+my_states <- murders_dt[
+  region %in% c("Northeast", "West") & rate < 1,
+  .(state, region, rate = round(rate, 2), rank)
+]
+my_states
+```
+
+###
+
+Compound logical conditions joined with `&` work inside the first slot of `[i, j]` while `.()` simultaneously trims and formats the output columns. Eight states meet both criteria, five in the `West` (`Hawaii`, `Idaho`, `Oregon`, `Utah`, and `Wyoming`) and three in the `Northeast` (`Maine`, `New Hampshire`, and `Vermont`), spanning ranks `42` (`Oregon` at `0.94`) to `51` (`Vermont` at `0.32`).
+
+### Exercise 10
+
+Before plotting all 51 jurisdictions by region, inspect the upper tail of `murders_dt` to see which observations stand apart. Replace the code in the working chunk so that it creates `murders_dt` with `rate` and `rank` in place and displays `state`, `abb`, `region`, `population`, `total`, `rate` rounded to two decimal places, and `rank` for every jurisdiction with `rate > 4.5`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: refining-data-tables-10
+#| echo: false
+learnr2::question(
+  "Before plotting all 51 jurisdictions by region, inspect the upper tail of murders_dt to see which observations stand apart. Replace the code in the working chunk so that it creates murders_dt with rate and rank in place and displays state, abb, region, population, total, rate rounded to two decimal places, and rank for every jurisdiction with rate > 4.5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: refining-data-tables-10-answer
+#| echo: true
+murders_dt <- as.data.table(murders)
+murders_dt[, ":="(
+  rate = total / population * 100000,
+  rank = rank(-total / population)
+)]
+
+murders_dt[
+  rate > 4.5,
+  .(state, abb, region, population, total, rate = round(rate, 2), rank)
+]
+```
+
+###
+
+Only four jurisdictions exceed `4.50` gun murders per 100,000 residents: `District of Columbia` (`16.45`), `Louisiana` (`7.74`), `Missouri` (`5.36`), and `Maryland` (`5.07`). Because `District of Columbia` is an entirely urban city of 601,723 residents rather than a state mixing cities with suburbs and rural counties, its rate sits more than twice as high as any state's.
+
+### Exercise 11
+
+Replace the code in the working chunk so that it creates `murders_dt` with `rate` added in place and draws a boxplot with overlaid points of `rate` across `region`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: refining-data-tables-11
+#| echo: false
+learnr2::question(
+  "Replace the code in the working chunk so that it creates murders_dt with rate added in place and draws a boxplot with overlaid points of rate across region. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: refining-data-tables-11-answer
+#| echo: true
+#| fig-alt: "Boxplot with overlaid points of 2010 gun murder rates per 100,000 residents across Northeast, South, North Central, and West. The South sits highest with a median above 3 and a single extreme point above 16, while the other three regions have medians below 2."
+murders_dt <- as.data.table(murders)
+murders_dt[, rate := total / population * 100000]
+
+murders_dt |>
+  ggplot(aes(x = region, y = rate)) +
+  geom_boxplot() +
+  geom_point()
+```
+
+###
+
+Because every `data.table` also inherits from `data.frame`, you can pipe `murders_dt` straight into **[ggplot2](https://ggplot2.tidyverse.org/)** without converting it back first. In this rough view, regions appear in default factor order, duplicate outlier dots overlap with `geom_point()`, and the unlabeled point above `16` in the `South` goes unnamed.
+
+### Exercise 12
+
+Improve the plot. Reorder `region` from lowest to highest median murder rate, color the boxplots and jittered state points by `region` without a redundant legend (using `set.seed(1)` and hiding boxplot outlier dots so no point is drawn twice), label the four jurisdictions with `rate > 5` by their `abb`, and draw a dashed horizontal line at the overall US rate (`sum(total) / sum(population) * 100000`). Add a title, human-readable axis labels, a subtitle stating the main takeaway, a caption naming the source and year, and `theme_minimal()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: refining-data-tables-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Reorder region from lowest to highest median murder rate, color the boxplots and jittered state points by region without a redundant legend (using set.seed(1) and hiding boxplot outlier dots so no point is drawn twice), label the four jurisdictions with rate > 5 by their abb, and draw a dashed horizontal line at the overall US rate (sum(total) / sum(population) * 100000). Add a title, human-readable axis labels, a subtitle stating the main takeaway, a caption naming the source and year, and theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: refining-data-tables-12-answer
+#| echo: true
+#| fig-alt: "Boxplot and jittered-point chart of 2010 US gun murder rates per 100,000 residents across US Census regions ordered by median rate from West to South, with a dashed reference line at the 3.03 national rate and text labels on MO, MD, LA, and DC. The South's median of 3.40 sits above the national line while West (1.29), Northeast (1.80), and North Central (1.97) sit below it, and DC stands alone at 16.45."
+set.seed(1)
+murders_dt <- as.data.table(murders)
+murders_dt[, rate := total / population * 100000]
+us_rate <- murders_dt[, sum(total) / sum(population) * 100000]
+
+murders_dt |>
+  mutate(region = fct_reorder(region, rate, .fun = median)) |>
+  ggplot(aes(x = region, y = rate, color = region)) +
+  geom_hline(yintercept = us_rate, linetype = "dashed", color = "gray40") +
+  geom_boxplot(outlier.shape = NA, width = 0.5, show.legend = FALSE) +
+  geom_jitter(width = 0.12, alpha = 0.7, size = 2, show.legend = FALSE) +
+  geom_text(
+    data = \(d) filter(d, rate > 5),
+    aes(label = abb),
+    nudge_x = 0.24,
+    size = 3.3,
+    show.legend = FALSE
+  ) +
+  theme_minimal() +
+  labs(
+    title = "US State Gun Murder Rates by Region in 2010",
+    subtitle = "The South has the highest median gun murder rate (3.40 per 100,000),\nwhile DC sits above every state at 16.45",
+    x = "US Census region (ordered by median rate)",
+    y = "Gun murders per 100,000 residents",
+    caption = "Source: dslabs package, FBI Uniform Crime Reports, 2010 (50 states and DC)"
+  )
+```
+
+###
+
+Computing `us_rate` inside `murders_dt[, sum(total) / sum(population) * 100000]` evaluates an expression directly in `j` and returns the population-weighted national rate of `3.03` per 100,000, rather than the unweighted state average. Ordering regions by median rate shows that more than half of Southern jurisdictions sit above that `3.03` national benchmark, whereas medians in the `West` (`1.29`), `Northeast` (`1.80`), and `North Central` (`1.97`) all sit well below it.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Analyze US gun murder rates with data.table
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: refining-data-tables-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Analyze US gun murder rates with data.table In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c4a1e2 (HEAD -> main, origin/main) Analyze US gun murder rates with data.table
+4f2b8d1 Load tidyverse, data.table, dslabs, and NHANES
+1a7e3c9 Initial commit
+```
+
+###
+
+Committing after finishing a complete analytical graphic records a clean checkpoint in your repository history. Because `murders_dt` was modified in place with `:=` inside its own chunk, every render rebuilds those columns cleanly from the untouched `murders` dataset in **dslabs**.
+
+## Summarizing and sorting NHANES blood pressure
+
+In **data.table**, summary functions run inside `.()`, grouped aggregations add a `by` argument in the same bracket call, `.SD` summarizes sets of columns together, and `order()` sorts rows inside `i`. This topic applies those tools to 10,000 US health survey records from **NHANES** (`2009–2012`) to track systolic blood pressure (`BPSysAve`) across age decades, sex, and race.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that converts `NHANES` to a `data.table` named `nhanes_dt` and selects `ID`, `Gender`, `Age`, `AgeDecade`, `Race1`, and `BPSysAve`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: summarizing-and-sorting-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that converts NHANES to a data.table named nhanes_dt and selects ID, Gender, Age, AgeDecade, Race1, and BPSysAve. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: summarizing-and-sorting-1-answer
+#| echo: true
+nhanes_dt <- as.data.table(NHANES)
+nhanes_dt[, .(ID, Gender, Age, AgeDecade, Race1, BPSysAve)]
+```
+
+###
+
+When a `data.table` exceeds 100 rows, its print method automatically displays only the first five and last five rows instead of flooding your page with all 10,000 observations. Notice two features in those 10 printed rows: participant `51624` appears three times because `NHANES` resamples the raw CDC survey with replacement to approximate a simple random sample of the US population, and children aged `4` and `0` have `NA` for `BPSysAve`.
+
+### Exercise 2
+
+Inspect the exact factor levels of `AgeDecade` and check how missing `BPSysAve` values are distributed across age groups. Replace the code in the working chunk so that it creates `nhanes_dt`, prints `levels(nhanes_dt$AgeDecade)`, and then summarizes `rows = .N`, `bp_recorded = sum(!is.na(BPSysAve))`, and `bp_missing = sum(is.na(BPSysAve))` grouped `by = AgeDecade`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: summarizing-and-sorting-2
+#| echo: false
+learnr2::question(
+  "Inspect the exact factor levels of AgeDecade and check how missing BPSysAve values are distributed across age groups. Replace the code in the working chunk so that it creates nhanes_dt, prints levels(nhanes_dt$AgeDecade), and then summarizes rows = .N, bp_recorded = sum(!is.na(BPSysAve)), and bp_missing = sum(is.na(BPSysAve)) grouped by = AgeDecade. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: summarizing-and-sorting-2-answer
+#| echo: true
+nhanes_dt <- as.data.table(NHANES)
+levels(nhanes_dt$AgeDecade)
+nhanes_dt[, .(
+  rows = .N,
+  bp_recorded = sum(!is.na(BPSysAve)),
+  bp_missing = sum(is.na(BPSysAve))
+), by = AgeDecade]
+```
+
+###
+
+Printing `levels(nhanes_dt$AgeDecade)` uncovers an important formatting quirk: every age decade string has a leading space, such as `" 20-29"` and `" 70+"`, so filtering without that leading space returns zero rows. Meanwhile, `.N` counts rows per group and shows that `1,134` of the `1,449` missing `BPSysAve` values fall in `" 0-9"` (because NHANES measures blood pressure starting at age 8), alongside `333` rows where `AgeDecade` itself is `NA` (participants aged 80, top-coded above `" 70+"`).
+
+### Exercise 3
+
+Select 20-to-29-year-old females (`Gender == "female" & AgeDecade == " 20-29"`) as a reference group for systolic blood pressure. Replace the code in the working chunk so that it subsets `nhanes_dt` to that group in `i` and computes `n` (non-missing `BPSysAve` count), `avg` (mean `BPSysAve`), and `sd` (standard deviation of `BPSysAve`), rounding `avg` and `sd` to one decimal place, saved to `ref` and printed. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: summarizing-and-sorting-3
+#| echo: false
+learnr2::question(
+  "Select 20-to-29-year-old females (Gender == \"female\" & AgeDecade == \" 20-29\") as a reference group for systolic blood pressure. Replace the code in the working chunk so that it subsets nhanes_dt to that group in i and computes n (non-missing BPSysAve count), avg (mean BPSysAve), and sd (standard deviation of BPSysAve), rounding avg and sd to one decimal place, saved to ref and printed. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: summarizing-and-sorting-3-answer
+#| echo: true
+nhanes_dt <- as.data.table(NHANES)
+ref <- nhanes_dt[
+  Gender == "female" & AgeDecade == " 20-29",
+  .(
+    n = sum(!is.na(BPSysAve)),
+    avg = round(mean(BPSysAve, na.rm = TRUE), 1),
+    sd = round(sd(BPSysAve, na.rm = TRUE), 1)
+  )
+]
+ref
+```
+
+###
+
+Calling summary functions inside `.()` while filtering in `i` lets **data.table** subset and summarize in one compact line rather than chaining `filter()` into `summarize()`. Across the `651` non-missing observations for 20-to-29-year-old women, systolic blood pressure averages `108.4` mmHg with a standard deviation of `10.1` mmHg, well below the clinical hypertension threshold of 130 mmHg.
+
+### Exercise 4
+
+In **data.table**, placing a helper function that returns a named list or data frame inside `.()` produces a multi-column summary in one step. Replace the code in the working chunk so that it defines `median_min_max(x)` returning `median`, `minimum`, and `maximum` via `quantile(x, c(0.5, 0, 1), na.rm = TRUE)`, and calls it inside `.()` on `BPSysAve` for `Gender == "female" & AgeDecade == " 20-29"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: summarizing-and-sorting-4
+#| echo: false
+learnr2::question(
+  "In data.table, placing a helper function that returns a named list or data frame inside .() produces a multi-column summary in one step. Replace the code in the working chunk so that it defines median_min_max(x) returning median, minimum, and maximum via quantile(x, c(0.5, 0, 1), na.rm = TRUE), and calls it inside .() on BPSysAve for Gender == \"female\" & AgeDecade == \" 20-29\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: summarizing-and-sorting-4-answer
+#| echo: true
+nhanes_dt <- as.data.table(NHANES)
+
+median_min_max <- function(x) {
+  qs <- quantile(x, c(0.5, 0, 1), na.rm = TRUE)
+  data.frame(median = qs[1], minimum = qs[2], maximum = qs[3])
+}
+
+nhanes_dt[
+  Gender == "female" & AgeDecade == " 20-29",
+  .(median_min_max(BPSysAve))
+]
+```
+
+###
+
+Unpacking a multi-column `data.frame` directly inside `.()` mirrors how Chapter 5 summarizes `heights` with `median_min_max()` without needing extra unnesting verbs. Even among young women aged 20 to 29, readings span from a minimum of `84` mmHg to a maximum of `179` mmHg, while the median of `107` mmHg sits slightly below the `108.4` mean because of that right skew.
+
+### Exercise 5
+
+The `group_by()` followed by `summarize()` pattern in **dplyr** is performed in one line in **data.table** by adding the `by` argument. Replace the code in the working chunk so that it filters `nhanes_dt` to females with non-missing `AgeDecade` and `BPSysAve`, computes `n = .N`, `avg = round(mean(BPSysAve), 1)`, and `sd = round(sd(BPSysAve), 1)` grouped `by = AgeDecade`, and sorts the result by `AgeDecade` using `order()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: summarizing-and-sorting-5
+#| echo: false
+learnr2::question(
+  "The group_by() followed by summarize() pattern in dplyr is performed in one line in data.table by adding the by argument. Replace the code in the working chunk so that it filters nhanes_dt to females with non-missing AgeDecade and BPSysAve, computes n = .N, avg = round(mean(BPSysAve), 1), and sd = round(sd(BPSysAve), 1) grouped by = AgeDecade, and sorts the result by AgeDecade using order(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: summarizing-and-sorting-5-answer
+#| echo: true
+nhanes_dt <- as.data.table(NHANES)
+nhanes_dt[
+  Gender == "female" & !is.na(AgeDecade) & !is.na(BPSysAve),
+  .(n = .N, avg = round(mean(BPSysAve), 1), sd = round(sd(BPSysAve), 1)),
+  by = AgeDecade
+][order(AgeDecade)]
+```
+
+###
+
+Chaining `[order(AgeDecade)]` onto the grouped summary sorts the rows from `" 0-9"` through `" 70+"` instead of leaving them in order of first appearance in the survey. Female systolic blood pressure rises in every single decade, climbing more than 33 mmHg from `100.0` mmHg in `" 0-9"` (`108.4` in `" 20-29"`) to `133.5` mmHg in `" 70+"`, while the within-decade standard deviation more than doubles from `9.1` to `19.8` mmHg.
+
+### Exercise 6
+
+Repeat that grouped summary for males (`Gender == "male"`) across non-missing `AgeDecade` and `BPSysAve` so you can compare how male blood pressure progresses with age. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: summarizing-and-sorting-6
+#| echo: false
+learnr2::question(
+  "Repeat that grouped summary for males (Gender == \"male\") across non-missing AgeDecade and BPSysAve so you can compare how male blood pressure progresses with age. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: summarizing-and-sorting-6-answer
+#| echo: true
+nhanes_dt <- as.data.table(NHANES)
+nhanes_dt[
+  Gender == "male" & !is.na(AgeDecade) & !is.na(BPSysAve),
+  .(n = .N, avg = round(mean(BPSysAve), 1), sd = round(sd(BPSysAve), 1)),
+  by = AgeDecade
+][order(AgeDecade)]
+```
+
+###
+
+Male mean systolic blood pressure jumps nearly 20.5 mmHg between childhood (`97.4` mmHg in `" 0-9"`) and young adulthood (`117.9` mmHg in `" 20-29"`), putting men in their 20s almost 10 mmHg above women of the same age (`108.4`). After age 30, however, male averages rise much more gradually, reaching `126.9` in `" 60-69"` and `130.2` in `" 70+"`—below the corresponding female averages of `127.2` and `133.5`.
+
+### Exercise 7
+
+NHANES examiners record three consecutive systolic blood pressure measurements (`BPSys1`, `BPSys2`, and `BPSys3`) during each clinic visit along with `BPSysAve`. Use **data.table**'s `.SD` ("Subset of Data") and `.SDcols` to compute the mean (ignoring `NA`s and rounded to one decimal place) of `BPSys1`, `BPSys2`, `BPSys3`, and `BPSysAve` simultaneously `by = AgeDecade` for rows with non-missing `AgeDecade`, ordered by `AgeDecade`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: summarizing-and-sorting-7
+#| echo: false
+learnr2::question(
+  "NHANES examiners record three consecutive systolic blood pressure measurements (BPSys1, BPSys2, and BPSys3) during each clinic visit along with BPSysAve. Use data.table's .SD (\"Subset of Data\") and .SDcols to compute the mean (ignoring NAs and rounded to one decimal place) of BPSys1, BPSys2, BPSys3, and BPSysAve simultaneously by = AgeDecade for rows with non-missing AgeDecade, ordered by AgeDecade. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: summarizing-and-sorting-7-answer
+#| echo: true
+nhanes_dt <- as.data.table(NHANES)
+nhanes_dt[
+  !is.na(AgeDecade),
+  lapply(.SD, \(x) round(mean(x, na.rm = TRUE), 1)),
+  by = AgeDecade,
+  .SDcols = c("BPSys1", "BPSys2", "BPSys3", "BPSysAve")
+][order(AgeDecade)]
+```
+
+###
+
+Inside `j`, `.SD` holds the subset of columns specified in `.SDcols` for each group, so `lapply(.SD, ...)` applies the same summary across all four blood pressure columns at once (playing the role of `across()` in **dplyr**). In every adult decade from `" 20-29"` through `" 70+"`, the average drops from the first cuff reading `BPSys1` to the third reading `BPSys3`—falling `2.5` mmHg in `" 70+"` (`133.7` to `131.2`) and `2.7` mmHg in `" 60-69"` (`129.2` to `126.5`) as participants relax during the exam.
+
+### Exercise 8
+
+Practice sorting grouped summaries with `order()`. For males aged 40 to 49 (`Gender == "male" & AgeDecade == " 40-49"`) with non-missing `BPSysAve`, compute `n = .N`, `avg = round(mean(BPSysAve), 1)`, and `sd = round(sd(BPSysAve), 1)` across `Race1`, ordered from lowest to highest `avg`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: summarizing-and-sorting-8
+#| echo: false
+learnr2::question(
+  "Practice sorting grouped summaries with order(). For males aged 40 to 49 (Gender == \"male\" & AgeDecade == \" 40-49\") with non-missing BPSysAve, compute n = .N, avg = round(mean(BPSysAve), 1), and sd = round(sd(BPSysAve), 1) across Race1, ordered from lowest to highest avg. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: summarizing-and-sorting-8-answer
+#| echo: true
+nhanes_dt <- as.data.table(NHANES)
+nhanes_dt[
+  Gender == "male" & AgeDecade == " 40-49" & !is.na(BPSysAve),
+  .(n = .N, avg = round(mean(BPSysAve), 1), sd = round(sd(BPSysAve), 1)),
+  by = Race1
+][order(avg)]
+```
+
+###
+
+**data.table** orders rows using `order()` inside `i`, and passing `decreasing = TRUE` or a minus sign sorts in descending order. Among 40-to-49-year-old men, `White` participants (`n = 480`) have the lowest average systolic blood pressure at `119.9` mmHg, whereas `Black` participants (`n = 62`) have the highest at `125.8` mmHg (`sd = 17.1`), nearly 6 mmHg higher.
+
+### Exercise 9
+
+Now group by two categorical variables at once and apply nested sorting. Replace the code in the working chunk so that for all rows of `nhanes_dt` with non-missing `AgeDecade` and `BPSysAve`, **data.table** computes `n = .N` and the 25th (`q25`), 50th (`median`), and 75th (`q75`) percentiles of `BPSysAve` grouped `by = .(Gender, AgeDecade)`, sorted in ascending order of `AgeDecade` and descending order of `median` within each decade (`order(AgeDecade, -median)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: summarizing-and-sorting-9
+#| echo: false
+learnr2::question(
+  "Now group by two categorical variables at once and apply nested sorting. Replace the code in the working chunk so that for all rows of nhanes_dt with non-missing AgeDecade and BPSysAve, data.table computes n = .N and the 25th (q25), 50th (median), and 75th (q75) percentiles of BPSysAve grouped by = .(Gender, AgeDecade), sorted in ascending order of AgeDecade and descending order of median within each decade (order(AgeDecade, -median)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: summarizing-and-sorting-9-answer
+#| echo: true
+nhanes_dt <- as.data.table(NHANES)
+nhanes_dt[
+  !is.na(AgeDecade) & !is.na(BPSysAve),
+  .(
+    n = .N,
+    q25 = quantile(BPSysAve, 0.25),
+    median = quantile(BPSysAve, 0.50),
+    q75 = quantile(BPSysAve, 0.75)
+  ),
+  by = .(Gender, AgeDecade)
+][order(AgeDecade, -median)]
+```
+
+###
+
+Nested ordering with `order(AgeDecade, -median)` places whichever sex has the higher median blood pressure first inside every decade, exposing the exact reversal across the lifespan. Males sit on top in every decade from `" 10-19"` through `" 50-59"`—peaking at a 10 mmHg gap in `" 20-29"` (`117` vs `107` mmHg)—before `female` moves to the top row in `" 60-69"` (`127` vs `126`) and pulls ahead in `" 70+"` (`133` vs `129`, with `q75` reaching `146` vs `140`).
+
+### Exercise 10
+
+Turn that **data.table** quantile summary into a rough plot. Replace the code in the working chunk so that it computes `q25`, `median`, and `q75` of `BPSysAve` by `Gender` and `AgeDecade` (excluding missing `AgeDecade` and `BPSysAve`) and plots `median` as lines and points across `AgeDecade` colored by `Gender`, with a semi-transparent ribbon (`geom_ribbon()`) from `q25` to `q75`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: summarizing-and-sorting-10
+#| echo: false
+learnr2::question(
+  "Turn that data.table quantile summary into a rough plot. Replace the code in the working chunk so that it computes q25, median, and q75 of BPSysAve by Gender and AgeDecade (excluding missing AgeDecade and BPSysAve) and plots median as lines and points across AgeDecade colored by Gender, with a semi-transparent ribbon (geom_ribbon()) from q25 to q75. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: summarizing-and-sorting-10-answer
+#| echo: true
+#| fig-alt: "Line-and-point chart with shaded 25th-to-75th-percentile ribbons of systolic blood pressure across eight AgeDecade groups from 0-9 to 70+, colored for female and male. The male median rises sharply into the 20-29 group and stays higher through 50-59, while the female trajectory climbs steadily and crosses above the male line at 60-69 and 70+."
+nhanes_dt <- as.data.table(NHANES)
+bp_quantiles <- nhanes_dt[
+  !is.na(AgeDecade) & !is.na(BPSysAve),
+  .(
+    q25 = quantile(BPSysAve, 0.25),
+    median = quantile(BPSysAve, 0.50),
+    q75 = quantile(BPSysAve, 0.75)
+  ),
+  by = .(Gender, AgeDecade)
+][order(AgeDecade)]
+
+bp_quantiles |>
+  ggplot(aes(x = AgeDecade, y = median, color = Gender, fill = Gender, group = Gender)) +
+  geom_ribbon(aes(ymin = q25, ymax = q75), alpha = 0.2, color = NA) +
+  geom_line() +
+  geom_point()
+```
+
+###
+
+Aggregating the 8,230 non-missing blood pressure records down to 16 summary rows with **data.table** before plotting makes both the sex crossover and the widening interquartile spread immediately visible. Still, the legend displays lowercase `female` and `male`, the x-axis labels retain leading spaces, and the vertical axis lacks `mmHg` units.
+
+### Exercise 11
+
+Improve the plot. Update `bp_quantiles` in place with `:=` to title-case `Gender` (`"Female"` and `"Male"`) and trim the leading whitespace from `AgeDecade` while preserving age order, format the y-axis tick labels with `" mmHg"` suffixes, and label the legend `"Sex"`. Add a title, human-readable axis labels, a subtitle stating the main takeaway, a caption naming the source, years (`2009–2012`), and sample size (`n = 8,230`), and `theme_minimal()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: summarizing-and-sorting-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Update bp_quantiles in place with := to title-case Gender (\"Female\" and \"Male\") and trim the leading whitespace from AgeDecade while preserving age order, format the y-axis tick labels with \" mmHg\" suffixes, and label the legend \"Sex\". Add a title, human-readable axis labels, a subtitle stating the main takeaway, a caption naming the source, years (2009-2012), and sample size (n = 8,230), and theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: summarizing-and-sorting-11-answer
+#| echo: true
+#| fig-alt: "Polished line-and-ribbon chart of median systolic blood pressure (in mmHg) with 25th-to-75th-percentile bands across age groups from 0-9 to 70+ for Female and Male participants in NHANES 2009-2012 (n = 8,230). Male median pressure sits 10 mmHg higher than Female in the 20-29 group (117 vs 107 mmHg), but Female pressure rises steeper after midlife, overtaking Male at 60-69 (127 vs 126 mmHg) and reaching 133 vs 129 mmHg at 70+."
+nhanes_dt <- as.data.table(NHANES)
+bp_quantiles <- nhanes_dt[
+  !is.na(AgeDecade) & !is.na(BPSysAve),
+  .(
+    q25 = quantile(BPSysAve, 0.25),
+    median = quantile(BPSysAve, 0.50),
+    q75 = quantile(BPSysAve, 0.75)
+  ),
+  by = .(Gender, AgeDecade)
+][order(AgeDecade)]
+
+bp_quantiles[, ":="(
+  Gender = str_to_title(as.character(Gender)),
+  AgeDecade = fct_inorder(str_trim(as.character(AgeDecade)))
+)]
+
+bp_quantiles |>
+  ggplot(aes(x = AgeDecade, y = median, color = Gender, fill = Gender, group = Gender)) +
+  geom_ribbon(aes(ymin = q25, ymax = q75), alpha = 0.2, color = NA) +
+  geom_line(linewidth = 0.9) +
+  geom_point(size = 2.2) +
+  scale_y_continuous(labels = scales::label_number(suffix = " mmHg")) +
+  theme_minimal() +
+  labs(
+    title = "US Systolic Blood Pressure Across Age Decades by Sex",
+    subtitle = "Men have a 10 mmHg higher median in their 20s, but women climb faster\nafter midlife and pass men in the 60-69 and 70+ decades",
+    x = "Age group (years)",
+    y = "Systolic blood pressure",
+    color = "Sex",
+    fill = "Sex",
+    caption = "Source: NHANES package, CDC NCHS, 2009–2012 (n = 8,230, medians with 25th–75th percentile bands)"
+  )
+```
+
+###
+
+Formatting the vertical ticks with **[scales](https://scales.r-lib.org/)** puts `" mmHg"` right on the numbers (`100 mmHg` to `140 mmHg`), and noting `n = 8,230` in the caption tells readers that 1,770 rows without an age decade or blood pressure reading were excluded. Notice how the interquartile band widens with age for both sexes, stretching to `25` mmHg (`121` to `146` mmHg) among women aged `70+`.
+
+## Summary
+
+This tutorial covered [Chapter 5: data.table](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/data-table.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how **data.table** selects columns, updates variables in place by reference, and subsets rows on 2010 US gun murders from **dslabs**, and how it groups, summarizes, and sorts survey blood pressure readings across age decades in **NHANES**.
+
+To dive deeper into `[i, j, by]` syntax, keys, and fast joins, read the official [Introduction to data.table vignette](https://cran.r-project.org/web/packages/data.table/vignettes/datatable-intro.html) cited in the chapter. For a thorough guide to `:=`, `setDT()`, and `copy()`, read the [Reference semantics vignette](https://cran.r-project.org/web/packages/data.table/vignettes/datatable-reference-semantics.html) on CRAN.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/data-table/blob/main/analysis.qmd
+```
+
+###
+
+Combining **data.table** for fast in-place aggregation with **ggplot2** for layered graphics gives you both memory efficiency on multi-million-row tables and expressive visual polish. When switching between **dplyr** and **data.table**, always remember whether an operation returns a fresh copy or mutates your table by reference.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/data-table/
+```
+
+###
+
+Your published page now presents both regional gun murder rates and life-course blood pressure trajectories without exposing raw R code or startup messages. Keeping `analysis_files` in `.gitignore` ensures your repository tracks only source code while `gh-pages` serves the rendered HTML.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "data-table")
+```

@@ -1,0 +1,1039 @@
+---
+title: "Git and GitHub"
+subtitle: "Staging, committing, and pushing an iterative US gun murder rate analysis, and inspecting history while comparing 2016 election pollster grades and sample sizes."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 19
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(ggrepel)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 19: Git and GitHub](https://rafalab.dfci.harvard.edu/dsbook-part-1/productivity/git.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how to track changes across your working directory, staging area, local repository, and GitHub remote while building reproducible analyses of US gun murder rates and 2016 presidential election polls with **[tidyverse](https://www.tidyverse.org/)** and **[dslabs](https://cran.r-project.org/package=dslabs)**.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `git`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Git and GitHub"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named git. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Git and GitHub\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+A repository, often called a repo, is a digital storage space where you can save, edit, and track versions of files for a specific project, like a project folder combined with a detailed logbook. Listing `analysis_files` in `.gitignore` keeps Quarto's generated support folder from cluttering `git status` so Git tracks only the files you want to version and share.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **tidyverse**, **dslabs**, and **[ggrepel](https://ggrepel.slowkow.com/)**, with `#| message: false` so the startup messages stay out of the rendered page. Install any package if you do not have it. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, and ggrepel, with #| message: false so the startup messages stay out of the rendered page. Install any package if you do not have it. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(ggrepel)
+```
+
+###
+
+Git allows you to track changes in your code, revert to previous file versions, and host work on GitHub where collaborators or potential employers can inspect samples of your code. Setting `execute: echo: false` hides code chunks in your rendered HTML report while Git tracks every line of `analysis.qmd` underneath.
+
+## Version control and US gun murder rates
+
+Git moves changes across four areas: you edit files in the *working directory*, prepare selected edits in the *staging area*, record snapshots in your *local repo*, and push commits to the *upstream repo* on GitHub. This section practices those steps in the bash Terminal while building a regional analysis of 2010 US gun murder rates from `murders` in **dslabs**.
+
+### Exercise 1
+
+Editing `analysis.qmd` in the previous exercise changed your working directory without updating your local repository. In the bash Terminal, run `git status` to see how Git classifies your current files.
+
+CP/CR.
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-1
+#| echo: false
+learnr2::question(
+  "Editing analysis.qmd in the previous exercise changed your working directory without updating your local repository. In the bash Terminal, run git status to see how Git classifies your current files. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   analysis.qmd
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	analysis.html
+```
+
+###
+
+The working directory is the same as your Unix working directory, and `git status` reports how files on disk compare with the staging area and local repo. Notice `On branch main` at the top: GitHub uses `main` as its default branch name, whereas older Git installations sometimes defaulted to `master` and can be renamed with `git branch -M main`.
+
+### Exercise 2
+
+Add `analysis.html` on a new line in `.gitignore` so rendered HTML stays untracked. Then, in the bash Terminal, stage both `.gitignore` and `analysis.qmd` with `git add .gitignore analysis.qmd` and run `git status`.
+
+CP/CR.
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-2
+#| echo: false
+learnr2::question(
+  "Add analysis.html on a new line in .gitignore so rendered HTML stays untracked. Then, in the bash Terminal, stage both .gitignore and analysis.qmd with git add .gitignore analysis.qmd and run git status. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes to be committed:
+  (use "git restore --staged <file>..." to unstage)
+	modified:   .gitignore
+	modified:   analysis.qmd
+```
+
+###
+
+Because we do not want to record every partial edit or generated output, the staging area acts as a packing zone where `git add` collects only the files ready for the next version. Adding `analysis.html` to `.gitignore` removes the rendered page from `Untracked files` immediately while keeping it on disk for Live Server.
+
+### Exercise 3
+
+In the bash Terminal, save your staged changes to your local repository by running `git commit -m "Load packages and ignore HTML output"`.
+
+CP/CR.
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-3
+#| echo: false
+learnr2::question(
+  "In the bash Terminal, save your staged changes to your local repository by running git commit -m \"Load packages and ignore HTML output\". CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+[main 4a8c2e1] Load packages and ignore HTML output
+ 2 files changed, 9 insertions(+)
+```
+
+###
+
+Every `git commit` requires a message explaining why the change was made and records a permanent version in your local repo log, tagged with the name and GitHub email configured via `git config --global`. Your local files and the GitHub repo are never synced automatically, so commit `4a8c2e1` exists only on your computer until you push.
+
+### Exercise 4
+
+Start a new chunk in `analysis.qmd` that converts `murders` to a tibble, computes `rate` as gun murders per 100,000 residents, and prints the rows sorted from highest to lowest `rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-4
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that converts murders to a tibble, computes rate as gun murders per 100,000 residents, and prints the rows sorted from highest to lowest rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-4-answer
+#| echo: true
+as_tibble(murders) |>
+  mutate(rate = total / population * 100000) |>
+  arrange(desc(rate))
+```
+
+###
+
+Adjusting for population size changes the ranking completely: California had the largest raw `total` in 2010 (1,257), yet the District of Columbia leads all 51 jurisdictions at 16.5 gun murders per 100,000, more than double second-place Louisiana at 7.74. Editing `analysis.qmd` modifies only the working directory, leaving the previous commit in your local repo untouched.
+
+### Exercise 5
+
+Before refining your chunk further, check a summary of how many lines changed in your working directory compared with your last commit. In the bash Terminal, run `git diff --stat`.
+
+CP/CR.
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-5
+#| echo: false
+learnr2::question(
+  "Before refining your chunk further, check a summary of how many lines changed in your working directory compared with your last commit. In the bash Terminal, run git diff --stat. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+ analysis.qmd | 7 +++++++
+ 1 file changed, 7 insertions(+)
+```
+
+###
+
+Running `git diff` compares unstaged working-directory files against the staging area, and `--stat` summarizes the insertions (`+`) and deletions (`-`) per file. In VS Code, clicking any modified file in the Source Control view opens this full line-by-line diff side by side so you can audit AI edits before staging them.
+
+### Exercise 6
+
+Replace the code in your working chunk so that it summarizes `murders` by `region`, reporting the count of jurisdictions (`states`), total population, total gun murders (`murders`), pooled regional rate per 100,000 (`pooled_rate`), and median jurisdiction rate (`median_rate`), sorted from highest to lowest `pooled_rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-6
+#| echo: false
+learnr2::question(
+  "Replace the code in your working chunk so that it summarizes murders by region, reporting the count of jurisdictions (states), total population, total gun murders (murders), pooled regional rate per 100,000 (pooled_rate), and median jurisdiction rate (median_rate), sorted from highest to lowest pooled_rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-6-answer
+#| echo: true
+as_tibble(murders) |>
+  mutate(rate = total / population * 100000) |>
+  summarize(
+    states = n(),
+    population = sum(population),
+    murders = sum(total),
+    pooled_rate = sum(total) / sum(population) * 100000,
+    median_rate = median(rate),
+    .by = region
+  ) |>
+  arrange(desc(pooled_rate))
+```
+
+###
+
+The South's 17 jurisdictions post a pooled rate of 3.63 per 100,000 and a median rate of 3.40, well ahead of North Central (2.73 pooled, 1.97 median), West (2.66 pooled, 1.29 median), and Northeast (2.66 pooled, 1.80 median). Notice that the West's pooled rate (2.66) is more than twice its median state rate (1.29) because populous California (3.37) and Arizona (3.63) outweigh low-rate mountain states.
+
+### Exercise 7
+
+Because the District of Columbia is an entirely urban district with an extreme rate of 16.5 per 100,000, test whether removing it alters the regional ordering. Update your working chunk to exclude `abb == "DC"` before computing the same regional summary. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-7
+#| echo: false
+learnr2::question(
+  "Because the District of Columbia is an entirely urban district with an extreme rate of 16.5 per 100,000, test whether removing it alters the regional ordering. Update your working chunk to exclude abb == \"DC\" before computing the same regional summary. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-7-answer
+#| echo: true
+as_tibble(murders) |>
+  filter(abb != "DC") |>
+  mutate(rate = total / population * 100000) |>
+  summarize(
+    states = n(),
+    population = sum(population),
+    murders = sum(total),
+    pooled_rate = sum(total) / sum(population) * 100000,
+    median_rate = median(rate),
+    .by = region
+  ) |>
+  arrange(desc(pooled_rate))
+```
+
+###
+
+Excluding the District of Columbia nudges the South's pooled rate down from 3.63 to 3.56 per 100,000 and its median state rate from 3.40 to 3.30 across the 16 Southern states. Because D.C. holds 601,723 of the South's 115.7 million residents, the region's high gun murder rate reflects states across the South rather than one outlier city.
+
+### Exercise 8
+
+Replace the code in that chunk so that across all 51 jurisdictions in `murders` it computes the overall US pooled gun murder rate per 100,000 residents and summarizes, by `region`, the jurisdiction count (`states`), the count exceeding the US rate (`above_us`), and the proportion exceeding it (`share_above`), sorted from highest to lowest `share_above`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that across all 51 jurisdictions in murders it computes the overall US pooled gun murder rate per 100,000 residents and summarizes, by region, the jurisdiction count (states), the count exceeding the US rate (above_us), and the proportion exceeding it (share_above), sorted from highest to lowest share_above. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-8-answer
+#| echo: true
+as_tibble(murders) |>
+  mutate(
+    rate = total / population * 100000,
+    us_rate = sum(total) / sum(population) * 100000
+  ) |>
+  summarize(
+    states = n(),
+    above_us = sum(rate > first(us_rate)),
+    share_above = mean(rate > first(us_rate)),
+    .by = region
+  ) |>
+  arrange(desc(share_above))
+```
+
+###
+
+Twelve of the 17 Southern jurisdictions (70.6%) sit above the US pooled rate of 3.03 per 100,000, compared with 4 of 13 in the West (30.8%), 2 of 12 in North Central (16.7%), and only 1 of 9 in the Northeast (11.1%, Pennsylvania at 3.60). A regional gap that holds for both pooled totals and over 70% of member jurisdictions is ready to visualize.
+
+### Exercise 9
+
+Before building and pushing your regional plot, check the remote repository URL linked to your local repository. In the bash Terminal, run `git remote -v`.
+
+CP/CR.
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-9
+#| echo: false
+learnr2::question(
+  "Before building and pushing your regional plot, check the remote repository URL linked to your local repository. In the bash Terminal, run git remote -v. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+origin	https://github.com/your-github-username/git.git (fetch)
+origin	https://github.com/your-github-username/git.git (push)
+```
+
+###
+
+A remote in Git is another copy of your repository hosted on the internet, and `origin` is the conventional alias for that central GitHub URL. When connecting over HTTPS, GitHub authenticates pushes with a Personal Access Token stored in a password manager or credential helper rather than your GitHub website password.
+
+### Exercise 10
+
+Replace the code in your working chunk in `analysis.qmd` so that it plots gun murder `rate` per 100,000 against `region` for all 51 jurisdictions using boxplots overlaid with jittered points, hiding boxplot outlier dots so no jurisdiction appears twice. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-10
+#| echo: false
+learnr2::question(
+  "Replace the code in your working chunk in analysis.qmd so that it plots gun murder rate per 100,000 against region for all 51 jurisdictions using boxplots overlaid with jittered points, hiding boxplot outlier dots so no jurisdiction appears twice. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-10-answer
+#| echo: true
+#| fig-alt: "Boxplot and jittered-point chart of 2010 gun murder rates per 100,000 across Northeast, South, North Central, and West. One extreme point in the South sits near 16.5 and another near 7.7, while most states cluster below 5.0 with the South box sitting higher than the other three regions."
+set.seed(1)
+murders |>
+  mutate(rate = total / population * 100000) |>
+  ggplot(aes(x = region, y = rate)) +
+  geom_boxplot(outlier.shape = NA) +
+  geom_jitter(width = 0.15, alpha = 0.7)
+```
+
+###
+
+Plotting all 51 jurisdictions shows the South's interquartile box sitting well above the other three regions while a single point at 16.5 stretches the y-axis upward. Without region ordering, a national benchmark line, or point labels, readers cannot tell which regions have the lowest median rates or which jurisdictions stand out above 5 per 100,000.
+
+### Exercise 11
+
+Improve the plot. Reorder `region` from lowest to highest median `rate`, color by `region` without a redundant legend, add a dashed horizontal line at the US pooled rate (3.03 per 100,000), and use **ggrepel** to label jurisdictions with `rate > 5` by their `abb`. Add a title, human-readable axis labels, a subtitle stating the South's standing relative to the national rate, and a source caption, using `theme_minimal()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Reorder region from lowest to highest median rate, color by region without a redundant legend, add a dashed horizontal line at the US pooled rate (3.03 per 100,000), and use ggrepel to label jurisdictions with rate > 5 by their abb. Add a title, human-readable axis labels, a subtitle stating the South's standing relative to the national rate, and a source caption, using theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-11-answer
+#| echo: true
+#| fig-alt: "Ordered boxplot and jittered-point chart of 2010 US gun murder rates per 100,000 from West and Northeast to North Central and South, with a dashed horizontal line at the US rate of 3.03. Over two-thirds of Southern jurisdictions lie above the dashed US benchmark, and labeled high-rate jurisdictions above 5 per 100,000 are DC (16.5), LA (7.74), MO (5.36), and MD (5.07)."
+set.seed(1)
+murders |>
+  mutate(
+    rate = total / population * 100000,
+    us_rate = sum(total) / sum(population) * 100000,
+    region = fct_reorder(region, rate, .fun = median),
+    high_label = if_else(rate > 5, abb, NA_character_)
+  ) |>
+  ggplot(aes(x = region, y = rate, color = region)) +
+  geom_hline(
+    aes(yintercept = first(us_rate)),
+    linetype = "dashed",
+    color = "gray40"
+  ) +
+  geom_boxplot(outlier.shape = NA, show.legend = FALSE) +
+  geom_jitter(width = 0.15, alpha = 0.75, show.legend = FALSE) +
+  geom_text_repel(
+    aes(label = high_label),
+    color = "gray20",
+    size = 3.3,
+    na.rm = TRUE,
+    show.legend = FALSE
+  ) +
+  theme_minimal() +
+  labs(
+    title = "US Gun Murder Rates by Census Region, 2010",
+    subtitle = "Twelve of 17 Southern jurisdictions exceed the 3.03 per 100,000 US rate,\nled by D.C. (16.5) and Louisiana (7.74)",
+    x = "Census region (ordered by median rate)",
+    y = "Gun murders per 100,000 residents",
+    caption = "Source: FBI Uniform Crime Reports via dslabs package (50 states and D.C., 2010)"
+  )
+```
+
+###
+
+Ordering by median rate clarifies the climb from West (1.29) and Northeast (1.80) through North Central (1.97) to South (3.40), where the entire median bar sits above the dashed 3.03 national benchmark. Labeling every jurisdiction above 5 per 100,000 singles out `DC` (16.5), `LA` (7.74), and `MD` (5.07) in the South alongside `MO` (5.36) in North Central.
+
+### Exercise 12
+
+Commit `analysis.qmd` and push your finished regional plot to GitHub using the commit message below:
+
+```default
+Add regional US gun murder rate plot
+```
+
+In the bash Terminal, run `git log --oneline -3`.
+
+CP/CR.
+
+```{r}
+#| label: version-control-and-us-gun-murder-rates-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd and push your finished regional plot to GitHub using the commit message: Add regional US gun murder rate plot. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c3f1a8 Add regional US gun murder rate plot
+4a8c2e1 Load packages and ignore HTML output
+1b7d04e Initial commit
+```
+
+###
+
+On a repository's first push, `git push -u origin main` sets `origin/main` as the upstream branch so every later sync only requires `git push`. Passing a filename alongside `-m`, as in `git commit -m "Add plot" analysis.qmd`, also lets you stage and commit a tracked file in one command when only a single file changed.
+
+## Remotes, history, and 2016 election polls
+
+Version control shines on evolving and collaborative projects: `git pull` syncs upstream changes from teammates, `git log` inspects how specific files changed over time, and `.gitignore` keeps workspace files out of shared history. We will use those tools while adding a second section to `analysis.qmd` examining pollster quality grades, sample sizes, and state-level polling errors in `polls_us_election_2016` from **dslabs**.
+
+### Exercise 1
+
+Before editing a repository that collaborators might also push to, fetch and merge any upstream commits from GitHub. In the bash Terminal, run `git pull`.
+
+CP/CR.
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-1
+#| echo: false
+learnr2::question(
+  "Before editing a repository that collaborators might also push to, fetch and merge any upstream commits from GitHub. In the bash Terminal, run git pull. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Already up to date.
+```
+
+###
+
+When teammates push updates to GitHub, `git fetch` downloads those commits into your local repository and `git merge` integrates them into your working directory, while `git pull` executes both steps in one command. Starting each work session with `git pull` keeps local copies synchronized and avoids editing stale files.
+
+### Exercise 2
+
+Inspect the commit log specifically for `analysis.qmd`, limited to its two most recent versions. In the bash Terminal, run `git log -n 2 analysis.qmd`.
+
+CP/CR.
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-2
+#| echo: false
+learnr2::question(
+  "Inspect the commit log specifically for analysis.qmd, limited to its two most recent versions. In the bash Terminal, run git log -n 2 analysis.qmd. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+commit 9c3f1a8e4d20b71f63a95c018d4e72b6f10a3d92 (HEAD -> main, origin/main)
+Author: Your Name <your@email.com>
+Date:   Mon Dec 21 11:15:04 2026 +0000
+
+    Add regional US gun murder rate plot
+
+commit 4a8c2e1b8f09c44d12e67a93c5b180f4d29e6c11
+Author: Your Name <your@email.com>
+Date:   Mon Dec 21 11:05:22 2026 +0000
+
+    Load packages and ignore HTML output
+```
+
+###
+
+Passing `analysis.qmd` to `git log` filters the repository logbook down to commits that modified that file, recording the full 40-character commit hash, author, timestamp, and message. Seeing `(HEAD -> main, origin/main)` on the latest commit confirms that your local `main` branch and GitHub's `origin/main` branch match cleanly.
+
+### Exercise 3
+
+Protect your repository against accidental R session files by adding `.Rhistory` and `.RData` on separate lines at the bottom of `.gitignore`. Then, in the bash Terminal, run `git diff .gitignore` to verify the exact lines added.
+
+CP/CR.
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-3
+#| echo: false
+learnr2::question(
+  "Protect your repository against accidental R session files by adding .Rhistory and .RData on separate lines at the bottom of .gitignore. Then, in the bash Terminal, run git diff .gitignore to verify the exact lines added. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+diff --git a/.gitignore b/.gitignore
+index 8c42b1f..e31a904 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,2 +1,4 @@
+ analysis_files
+ analysis.html
++.Rhistory
++.RData
+```
+
+###
+
+Ignoring `.Rhistory` and `.RData` ensures that local workspace snapshots never enter version control when someone copies your public project with `git clone`. Cloning downloads a repository's entire directory, commit log, branch, and `origin` remote in a single command, while outsiders who are not collaborators suggest edits through a GitHub *pull request*.
+
+### Exercise 4
+
+Keep your gun murder plot chunk in `analysis.qmd` and start a new chunk below it that converts `polls_us_election_2016` to a tibble and prints it. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-4
+#| echo: false
+learnr2::question(
+  "Keep your gun murder plot chunk in analysis.qmd and start a new chunk below it that converts polls_us_election_2016 to a tibble and prints it. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-4-answer
+#| echo: true
+as_tibble(polls_us_election_2016)
+```
+
+###
+
+`polls_us_election_2016` contains 4,208 presidential polls compiled by FiveThirtyEight across 15 variables, including `state`, survey dates, `pollster`, `grade`, `samplesize`, and both raw and adjusted vote shares. Even in the first five rows, `samplesize` jumps from 2,220 at `A+` ABC News/Washington Post and 2,195 at `A-` Ipsos to 26,574 at `B`-rated Google Consumer Surveys.
+
+### Exercise 5
+
+In the R Terminal, run `?dslabs::polls_us_election_2016` and copy and paste the `Description` section along with the `state` and `grade` lines from `Details`.
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-5
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?dslabs::polls_us_election_2016 and copy and paste the Description section along with the state and grade lines from Details.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Description:
+
+     Poll results from US 2016 presidential elections aggregated from
+     HuffPost Pollster, RealClearPolitics, polling firms, and news
+     reports.  The dataset also includes election results (popular
+     vote) and electoral college votes in ‘results_us_election_2016’.
+
+Details:
+
+        • state. State in which poll was taken. `U.S` is for national
+          polls.
+
+        • grade. Grade assigned by fivethirtyeight to pollster.
+```
+
+###
+
+Checking the help page against the printed tibble catches a documentation typo right away: `Details` writes `U.S` with one period, whereas the actual `state` column stores `"U.S."` with two periods (and `Details` also misspells `ajdpoll_trump` for `adjpoll_trump`). Notice too that `results_us_election_2016` ships alongside the polls with actual state popular-vote shares.
+
+### Exercise 6
+
+Replace the code in your second working chunk so that it summarizes the total number of rows in `polls_us_election_2016` (`polls`) alongside the counts of missing values in `grade`, `samplesize`, `rawpoll_clinton`, and `rawpoll_johnson`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-6
+#| echo: false
+learnr2::question(
+  "Replace the code in your second working chunk so that it summarizes the total number of rows in polls_us_election_2016 (polls) alongside the counts of missing values in grade, samplesize, rawpoll_clinton, and rawpoll_johnson. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-6-answer
+#| echo: true
+as_tibble(polls_us_election_2016) |>
+  summarize(
+    polls = n(),
+    missing_grade = sum(is.na(grade)),
+    missing_samplesize = sum(is.na(samplesize)),
+    missing_clinton = sum(is.na(rawpoll_clinton)),
+    missing_johnson = sum(is.na(rawpoll_johnson))
+  )
+```
+
+###
+
+Across 4,208 polls, `rawpoll_clinton` has zero missing entries and `samplesize` is missing only once, while `grade` is `NA` in 429 polls from unrated firms and `rawpoll_johnson` is missing in 1,409 two-candidate surveys. Dropping the 429 ungraded polls and 1 missing sample size leaves 3,778 graded polls with known sample sizes.
+
+### Exercise 7
+
+Replace the code in that chunk so that it counts polls by `state` across `polls_us_election_2016` and displays the top 8 values of `state`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it counts polls by state across polls_us_election_2016 and displays the top 8 values of state. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-7-answer
+#| echo: true
+as_tibble(polls_us_election_2016) |>
+  count(state, sort = TRUE) |>
+  slice_head(n = 8)
+```
+
+###
+
+National `"U.S."` surveys account for 1,106 of the 4,208 rows (26.3%), while the remaining 3,102 rows concentrate heavily in battleground states led by Florida (148), North Carolina (125), Pennsylvania (125), Ohio (115), and New Hampshire (112). Remembering to filter `"U.S."` out whenever analyzing state contests prevents national polls from mixing with state-level races.
+
+### Exercise 8
+
+Replace the code in that chunk so that it filters `polls_us_election_2016` to rows with non-missing `grade` and `samplesize`, then summarizes the poll count (`polls`), distinct pollster count (`pollsters`), median sample size (`median_n`), and maximum sample size (`max_n`) for each `grade`, ordered from `A+` down to `D`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it filters polls_us_election_2016 to rows with non-missing grade and samplesize, then summarizes the poll count (polls), distinct pollster count (pollsters), median sample size (median_n), and maximum sample size (max_n) for each grade, ordered from A+ down to D. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-8-answer
+#| echo: true
+as_tibble(polls_us_election_2016) |>
+  filter(!is.na(grade), !is.na(samplesize)) |>
+  summarize(
+    polls = n(),
+    pollsters = n_distinct(pollster),
+    median_n = median(samplesize),
+    max_n = max(samplesize),
+    .by = grade
+  ) |>
+  arrange(desc(grade))
+```
+
+###
+
+Because `grade` is an ordered factor running from `D` up to `A+`, sorting with `desc(grade)` reveals an inverse ceiling on sample size: across all 1,328 `A+`, `A`, and `A-` polls from 29 pollsters, `max_n` never exceeds 2,606, with medians of 696, 806, and 602. Meanwhile, `B` hits 84,292 and `C-` hits 70,194, more than thirty times the size of the largest `A+` poll (2,220).
+
+### Exercise 9
+
+Find out which polling firms produced those massive samples. Replace the code in that chunk so that it filters `polls_us_election_2016` to `samplesize > 10000` and counts occurrences by `pollster`, `grade`, and `state`, sorted from largest to smallest count. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-9
+#| echo: false
+learnr2::question(
+  "Find out which polling firms produced those massive samples. Replace the code in that chunk so that it filters polls_us_election_2016 to samplesize > 10000 and counts occurrences by pollster, grade, and state, sorted from largest to smallest count. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-9-answer
+#| echo: true
+as_tibble(polls_us_election_2016) |>
+  filter(samplesize > 10000) |>
+  count(pollster, grade, state, sort = TRUE)
+```
+
+###
+
+All 41 surveys above 10,000 respondents are national `"U.S."` polls from just four firms: `C-` SurveyMonkey (25 polls), `B` Google Consumer Surveys (14), `B-` Gravis Marketing (1), and `B` YouGov (1). Large opt-in online panels gather tens of thousands of responses inexpensively, whereas `A`-tier pollsters invest in probability sampling and live interviews with smaller samples.
+
+### Exercise 10
+
+Test whether `A`-tier pollsters' smaller samples were nonetheless more accurate in late state races. Replace the code in that chunk so that it filters state polls (`state != "U.S."`) ending on or after `"2016-10-15"` with non-missing `grade` and `samplesize`, extracts the leading letter `tier` (`"A"`, `"B"`, `"C"`, `"D"`), joins `results_us_election_2016` by `state`, and summarizes the poll count (`polls`), median sample size (`median_n`), and median absolute margin error between each poll's raw Clinton-minus-Trump lead and the state's actual Clinton-minus-Trump margin (`median_abs_error`), sorted by `tier`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-10
+#| echo: false
+learnr2::question(
+  "Test whether A-tier pollsters' smaller samples were nonetheless more accurate in late state races. Replace the code in that chunk so that it filters state polls (state != \"U.S.\") ending on or after \"2016-10-15\" with non-missing grade and samplesize, extracts the leading letter tier (\"A\", \"B\", \"C\", \"D\"), joins results_us_election_2016 by state, and summarizes the poll count (polls), median sample size (median_n), and median absolute margin error between each poll's raw Clinton-minus-Trump lead and the state's actual Clinton-minus-Trump margin (median_abs_error), sorted by tier. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-10-answer
+#| echo: true
+as_tibble(polls_us_election_2016) |>
+  filter(
+    state != "U.S.",
+    enddate >= as.Date("2016-10-15"),
+    !is.na(grade),
+    !is.na(samplesize)
+  ) |>
+  mutate(tier = str_extract(as.character(grade), "^[ABCD]")) |>
+  inner_join(results_us_election_2016, by = "state") |>
+  mutate(
+    abs_error = abs((rawpoll_clinton - rawpoll_trump) - (clinton - trump))
+  ) |>
+  summarize(
+    polls = n(),
+    median_n = median(samplesize),
+    median_abs_error = median(abs_error),
+    .by = tier
+  ) |>
+  arrange(tier)
+```
+
+###
+
+Across 1,376 late state polls, `A`-tier pollsters had the smallest median sample size (457) yet posted the lowest median absolute margin error at 4.66 percentage points, outperforming `C`-tier (796 median sample, 5.13 error), `D`-tier (1,011 median sample, 6.22 error), and `B`-tier (600 median sample, 6.55 error). When testing structural rewrites like this on a large codebase, Git also lets you create a separate *branch* to experiment safely before merging back into `main`.
+
+### Exercise 11
+
+Replace the code in your second working chunk in `analysis.qmd` so that it filters `polls_us_election_2016` to rows with non-missing `grade` and `samplesize` and plots `samplesize` against `grade` using boxplots overlaid with jittered points, hiding boxplot outlier dots. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-11
+#| echo: false
+learnr2::question(
+  "Replace the code in your second working chunk in analysis.qmd so that it filters polls_us_election_2016 to rows with non-missing grade and samplesize and plots samplesize against grade using boxplots overlaid with jittered points, hiding boxplot outlier dots. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-11-answer
+#| echo: true
+#| fig-alt: "Boxplot and jittered-point chart of 2016 poll sample sizes on a linear y-axis from 0 to 85,000 across FiveThirtyEight grades D through A+. Extreme points above 70,000 in C- and B crush nearly all 3,778 polls into a thin dark band near the bottom of the plot."
+set.seed(1)
+polls_us_election_2016 |>
+  filter(!is.na(grade), !is.na(samplesize)) |>
+  ggplot(aes(x = grade, y = samplesize)) +
+  geom_boxplot(outlier.shape = NA) +
+  geom_jitter(width = 0.2, alpha = 0.25)
+```
+
+###
+
+On a linear y-axis, the 84,292-respondent `B` poll and 70,194-respondent `C-` poll stretch the vertical range past 80,000 and crush the 3,737 polls under 10,000 into a flat smudge near zero. Switching the y-axis to a logarithmic scale will reveal both typical 500-to-2,500 samples and giant online panels on the same graphic.
+
+### Exercise 12
+
+Improve the plot. Put `samplesize` on a base-10 logarithmic y-axis with comma-formatted labels, color boxes and points by broad letter tier (`"A"`, `"B"`, `"C"`, `"D"`), and draw a dashed horizontal reference line at 2,606 (the maximum sample size across all 1,328 `A`-tier polls). Add a title, human-readable axis and legend labels, a subtitle stating how `A`-tier sample sizes compare with lower-graded online panels, and a source caption noting `n = 3,778`, using `theme_minimal()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Put samplesize on a base-10 logarithmic y-axis with comma-formatted labels, color boxes and points by broad letter tier (\"A\", \"B\", \"C\", \"D\"), and draw a dashed horizontal reference line at 2,606 (the maximum sample size across all 1,328 A-tier polls). Add a title, human-readable axis and legend labels, a subtitle stating how A-tier sample sizes compare with lower-graded online panels, and a source caption noting n = 3,778, using theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: remotes-history-and-2016-election-polls-12-answer
+#| echo: true
+#| fig-alt: "Log-scale boxplot and jittered-point chart of 2016 presidential poll sample sizes across FiveThirtyEight grades D through A+, colored by letter tier with a dashed reference line at 2,606. Every A-, A, and A+ poll stops at or below 2,606 respondents, whereas C-, B-, and B grades extend far above 10,000 up to 84,292."
+set.seed(1)
+polls_us_election_2016 |>
+  filter(!is.na(grade), !is.na(samplesize)) |>
+  mutate(tier = str_extract(as.character(grade), "^[ABCD]")) |>
+  ggplot(aes(x = grade, y = samplesize, color = tier)) +
+  geom_hline(yintercept = 2606, linetype = "dashed", color = "gray40") +
+  geom_boxplot(outlier.shape = NA) +
+  geom_jitter(width = 0.2, alpha = 0.25, size = 1) +
+  scale_y_log10(labels = scales::label_comma()) +
+  theme_minimal() +
+  labs(
+    title = "Sample Size by Pollster Grade in 2016 US Presidential Polls",
+    subtitle = "No A-tier poll exceeds 2,606 respondents, while B- and C-tier\nonline panels field national surveys up to 84,292",
+    x = "FiveThirtyEight pollster grade",
+    y = "Sample size (log scale)",
+    color = "Grade tier",
+    caption = "Source: FiveThirtyEight via dslabs package (n = 3,778 graded 2016 polls)"
+  )
+```
+
+###
+
+Formatting the log-10 axis with **[scales](https://scales.r-lib.org/)** separates the main body of state and national polls between 400 and 2,500 respondents while showing every `A-`, `A`, and `A+` survey capped cleanly at the dashed 2,606 line. Above 10,000 respondents, only `C-`, `B-`, and `B` points appear, illustrating why FiveThirtyEight grades pollsters on methodology and track record rather than raw sample size.
+
+## Summary
+
+This tutorial covered [Chapter 19: Git and GitHub](https://rafalab.dfci.harvard.edu/dsbook-part-1/productivity/git.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how to track changes across your working directory, staging area, local repository, and GitHub remote while building reproducible analyses of US gun murder rates and 2016 presidential election polls with **tidyverse** and **dslabs**.
+
+For step-by-step guidance on Personal Access Tokens, SSH keys, branches, and troubleshooting Git with R, read [*Happy Git and GitHub for the useR*](https://happygitwithr.com/) by Jenny Bryan. For authoritative reference documentation on `.gitignore` patterns and Git commands, consult the [Pro Git book and reference manual](https://git-scm.com/doc) on the official Git website.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two plots. Commit and push, including your updated `.gitignore` and `analysis.qmd`.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two plots. Commit and push, including your updated .gitignore and analysis.qmd. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/git/blob/main/analysis.qmd
+```
+
+###
+
+Public repositories on GitHub can be viewed by anyone on the internet while restricting direct push access to invited collaborators, whereas private repositories are visible only to people you explicitly grant access. Choosing a concise, professional GitHub username and descriptive repository names makes it easy to share work samples with collaborators and employers.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/git/
+```
+
+###
+
+Publishing with `quarto publish gh-pages` renders your document onto a dedicated `gh-pages` branch so your `main` branch stays clean with only source files such as `analysis.qmd` and `.gitignore`. That separation gives readers a live web report while preserving a reproducible version history of the underlying code.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "git")
+```

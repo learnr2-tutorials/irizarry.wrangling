@@ -1,0 +1,1140 @@
+---
+title: "Reshaping Data"
+subtitle: "Pivoting wide fertility tables and untangling compound spreadsheet columns to trace South Korea's drop in fertility and 28-year leap in life expectancy."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 11
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(dslabs)
+library(data.table)
+library(janitor)
+library(ggrepel)
+knitr::opts_chunk$set(out.width = "90%")
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 11: Reshaping data](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/reshaping-data.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how to reshape wide and tidy tables with **[tidyr](https://tidyr.tidyverse.org/)** and **[data.table](https://rdatatable.gitlab.io/data.table/)**, split and combine compound column names, and clean messy spreadsheet headers and duplicates with **[janitor](https://sfirke.github.io/janitor/)**.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `reshaping-data`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Reshaping Data"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named reshaping-data. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Reshaping Data\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Having data in tidy format is what makes the **[tidyverse](https://www.tidyverse.org/)** flow. After importing data, a common next step is to reshape the table into a form that facilitates the rest of the analysis.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **tidyverse**, **[dslabs](https://cran.r-project.org/package=dslabs)**, **data.table**, **janitor**, and **[ggrepel](https://ggrepel.slowkow.com/)**, with `#| message: false` so the startup messages stay out of the rendered page. Install any package that you do not have. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, data.table, janitor, and ggrepel, with #| message: false so the startup messages stay out of the rendered page. Install any package that you do not have. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(data.table)
+library(janitor)
+library(ggrepel)
+```
+
+###
+
+The **tidyr** package, loaded as part of **tidyverse**, provides functions for converting messy tables into tidy rows and columns. Raw spreadsheet examples for this chapter ship inside the `extdata` directory of **dslabs**.
+
+## Pivoting longer and wider
+
+One of the most used functions in **tidyr** is `pivot_longer()`, which converts wide data into tidy data, while `pivot_wider()` performs the inverse transformation. This topic reshapes wide fertility records from **dslabs** with both **tidyr** and **data.table** to compare 56 years of demographic change in Germany and South Korea.
+
+### Exercise 1
+
+Start a new chunk with `#| message: false` that builds the path to `"fertility-two-countries-example.csv"` inside `system.file("extdata", package = "dslabs")` with `file.path()`, reads the file with `read_csv()`, and selects columns `1:6`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pivoting-longer-and-wider-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk with #| message: false that builds the path to \"fertility-two-countries-example.csv\" inside system.file(\"extdata\", package = \"dslabs\") with file.path(), reads the file with read_csv(), and selects columns 1:6. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pivoting-longer-and-wider-1-answer
+#| echo: true
+#| message: false
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "fertility-two-countries-example.csv"
+) |>
+  read_csv() |>
+  select(1:6)
+```
+
+###
+
+In this wide table read by **[readr](https://readr.tidyverse.org/)**'s `read_csv()`, values from different years sit in 56 separate columns from `1960` to `2015`, with one row per country. In 1960, South Korea averaged 6.16 births per woman compared with 2.41 in Germany.
+
+### Exercise 2
+
+In the R Terminal, run `?tidyr::pivot_longer`. Copy and paste the Description section.
+
+```{r}
+#| label: pivoting-longer-and-wider-2
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?tidyr::pivot_longer. Copy and paste the Description section.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Description:
+
+     ‘pivot_longer()’ "lengthens" data, increasing the number of rows
+     and decreasing the number of columns. The inverse transformation
+     is ‘pivot_wider()’
+
+     Learn more in ‘vignette("pivot")’.
+```
+
+###
+
+Through `names_to` and `values_to`, we tell `pivot_longer()` the column names to assign to the former column headers and the cell values. Their defaults are `"name"` and `"value"`, which we override when more descriptive names like `"year"` and `"fertility"` fit the data.
+
+### Exercise 3
+
+In that chunk, replace `select(1:6)` from **[dplyr](https://dplyr.tidyverse.org/)** with `pivot_longer(`1960`:`2015`, names_to = "year", values_to = "fertility")`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pivoting-longer-and-wider-3
+#| echo: false
+learnr2::question(
+  "In that chunk, replace select(1:6) from dplyr with pivot_longer(`1960`:`2015`, names_to = \"year\", values_to = \"fertility\"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pivoting-longer-and-wider-3-answer
+#| echo: true
+#| message: false
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "fertility-two-countries-example.csv"
+) |>
+  read_csv() |>
+  pivot_longer(`1960`:`2015`, names_to = "year", values_to = "fertility")
+```
+
+###
+
+Nowhere in the spreadsheet does a column say that these numbers measure fertility, so we deciphered that variable name from the file name. Pivoting 56 year columns across 2 countries yields 112 tidy rows, starting with Germany from 2.41 in 1960 to 2.49 in 1964.
+
+### Exercise 4
+
+Rewrite `pivot_longer()` in that chunk so that the second argument excludes `-country` instead of listing `` `1960`:`2015` ``. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pivoting-longer-and-wider-4
+#| echo: false
+learnr2::question(
+  "Rewrite pivot_longer() in that chunk so that the second argument excludes -country instead of listing `1960`:`2015`. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pivoting-longer-and-wider-4-answer
+#| echo: true
+#| message: false
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "fertility-two-countries-example.csv"
+) |>
+  read_csv() |>
+  pivot_longer(-country, names_to = "year", values_to = "fertility")
+```
+
+###
+
+Specifying which column not to pivot with `-country` is shorter than naming all 56 year columns and produces the same 112 rows. Notice `<chr>` beneath `year`: `pivot_longer()` assumes that column names are character strings, so `year` is not yet numeric.
+
+### Exercise 5
+
+Add `names_transform = list(year = as.numeric)` inside `pivot_longer()` so `year` is converted to a number during the pivot. Then pipe into `summarize()`, grouped by `country` with `.by = country`, to compute `fertility_1960` (`fertility[year == 1960]`), `min_fertility` (`min(fertility)`), and `fertility_2015` (`fertility[year == 2015]`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pivoting-longer-and-wider-5
+#| echo: false
+learnr2::question(
+  "Add names_transform = list(year = as.numeric) inside pivot_longer() so year is converted to a number during the pivot. Then pipe into summarize(), grouped by country with .by = country, to compute fertility_1960 (fertility[year == 1960]), min_fertility (min(fertility)), and fertility_2015 (fertility[year == 2015]). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pivoting-longer-and-wider-5-answer
+#| echo: true
+#| message: false
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "fertility-two-countries-example.csv"
+) |>
+  read_csv() |>
+  pivot_longer(
+    -country,
+    names_to = "year",
+    values_to = "fertility",
+    names_transform = list(year = as.numeric)
+  ) |>
+  summarize(
+    fertility_1960 = fertility[year == 1960],
+    min_fertility = min(fertility),
+    fertility_2015 = fertility[year == 2015],
+    .by = country
+  )
+```
+
+###
+
+Passing `names_transform = list(year = as.numeric)` converts the column names as they pivot, saving a separate `mutate()` call. South Korea's fertility rate fell by nearly five births per woman, from 6.16 in 1960 to a low of 1.2 before finishing at 1.36 in 2015, while Germany moved from 2.41 to a low of 1.31 and 1.44 in 2015.
+
+### Exercise 6
+
+Replace `summarize()` in that chunk with `pivot_wider(names_from = country, values_from = fertility)` followed by `filter(year %in% 1999:2004)` to compare the two countries side by side around the turn of the century. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pivoting-longer-and-wider-6
+#| echo: false
+learnr2::question(
+  "Replace summarize() in that chunk with pivot_wider(names_from = country, values_from = fertility) followed by filter(year %in% 1999:2004) to compare the two countries side by side around the turn of the century. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pivoting-longer-and-wider-6-answer
+#| echo: true
+#| message: false
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "fertility-two-countries-example.csv"
+) |>
+  read_csv() |>
+  pivot_longer(
+    -country,
+    names_to = "year",
+    values_to = "fertility",
+    names_transform = list(year = as.numeric)
+  ) |>
+  pivot_wider(names_from = country, values_from = fertility) |>
+  filter(year %in% 1999:2004)
+```
+
+###
+
+The `names_from` argument tells `pivot_wider()` which variable supplies the new column names, and `values_from` specifies which variable fills the cells. Germany held steady at 1.35 throughout 1999 to 2004, while South Korea matched 1.35 in 2000 and dropped below Germany to 1.2 by 2004.
+
+### Exercise 7
+
+Replace `pivot_wider()` and `filter()` in that chunk so that `pivot_wider(names_from = year, values_from = fertility)` restores the original wide structure, then pipe into `select(country, `1960`:`1965`)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pivoting-longer-and-wider-7
+#| echo: false
+learnr2::question(
+  "Replace pivot_wider() and filter() in that chunk so that pivot_wider(names_from = year, values_from = fertility) restores the original wide structure, then pipe into select(country, `1960`:`1965`). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pivoting-longer-and-wider-7-answer
+#| echo: true
+#| message: false
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "fertility-two-countries-example.csv"
+) |>
+  read_csv() |>
+  pivot_longer(
+    -country,
+    names_to = "year",
+    values_to = "fertility",
+    names_transform = list(year = as.numeric)
+  ) |>
+  pivot_wider(names_from = year, values_from = fertility) |>
+  select(country, `1960`:`1965`)
+```
+
+###
+
+Converting tidy data back into wide data is often a useful intermediate step in data wrangling. Reversing the pivot returns the 2-row table with Germany rising from 2.41 in 1960 to 2.48 in 1965 and South Korea falling from 6.16 to 5.16.
+
+### Exercise 8
+
+Replace the code in that chunk to perform the wide-to-long reshape in **data.table**: read `"fertility-two-countries-example.csv"` with `fread(..., header = TRUE)`, pipe into `melt(id.vars = "country", variable.name = "year", value.name = "fertility")`, and pipe into `head(6)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pivoting-longer-and-wider-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to perform the wide-to-long reshape in data.table: read \"fertility-two-countries-example.csv\" with fread(..., header = TRUE), pipe into melt(id.vars = \"country\", variable.name = \"year\", value.name = \"fertility\"), and pipe into head(6). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pivoting-longer-and-wider-8-answer
+#| echo: true
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "fertility-two-countries-example.csv"
+) |>
+  fread(header = TRUE) |>
+  melt(
+    id.vars = "country",
+    variable.name = "year",
+    value.name = "fertility"
+  ) |>
+  head(6)
+```
+
+###
+
+Everything you can do with **tidyverse** can also be done with **data.table**, which is often faster and more memory-efficient on large datasets. In **data.table**, `melt()` is the counterpart to `pivot_longer()`, stacking each year's pair of rows (`2.41` for Germany and `6.16` for South Korea in 1960) with `year` stored as a factor.
+
+### Exercise 9
+
+Replace `head(6)` at the end of that pipeline with `dcast(country ~ year, value.var = "fertility")`, wrap the pipeline in parentheses, and subset columns `1:6` with `[, 1:6]`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: pivoting-longer-and-wider-9
+#| echo: false
+learnr2::question(
+  "Replace head(6) at the end of that pipeline with dcast(country ~ year, value.var = \"fertility\"), wrap the pipeline in parentheses, and subset columns 1:6 with [, 1:6]. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pivoting-longer-and-wider-9-answer
+#| echo: true
+(file.path(
+  system.file("extdata", package = "dslabs"),
+  "fertility-two-countries-example.csv"
+) |>
+  fread(header = TRUE) |>
+  melt(
+    id.vars = "country",
+    variable.name = "year",
+    value.name = "fertility"
+  ) |>
+  dcast(country ~ year, value.var = "fertility"))[, 1:6]
+```
+
+###
+
+In **data.table**, `dcast()` is the counterpart to `pivot_wider()`, using the formula `country ~ year` to keep `country` on the rows and spread `year` across the columns. The first six columns match our earlier wide table, from 2.41 to 2.49 for Germany and 6.16 to 5.36 for South Korea.
+
+### Exercise 10
+
+Replace the code in that chunk with a **[ggplot2](https://ggplot2.tidyverse.org/)** pipeline (keeping `#| message: false`) that reads `"fertility-two-countries-example.csv"` with `read_csv()`, pivots longer with `names_transform = list(year = as.numeric)`, and plots `fertility` against `year` colored by `country` as lines with `geom_line()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: pivoting-longer-and-wider-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a ggplot2 pipeline (keeping #| message: false) that reads \"fertility-two-countries-example.csv\" with read_csv(), pivots longer with names_transform = list(year = as.numeric), and plots fertility against year colored by country as lines with geom_line(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pivoting-longer-and-wider-10-answer
+#| echo: true
+#| message: false
+#| fig-alt: "Line chart of fertility against year from 1960 to 2015, with one line for Germany and one for South Korea. South Korea starts above 6 in 1960 and drops steeply until it crosses below Germany around 2000, while Germany falls from about 2.5 in the 1960s to around 1.4."
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "fertility-two-countries-example.csv"
+) |>
+  read_csv() |>
+  pivot_longer(
+    -country,
+    names_to = "year",
+    values_to = "fertility",
+    names_transform = list(year = as.numeric)
+  ) |>
+  ggplot(aes(x = year, y = fertility, color = country)) +
+  geom_line()
+```
+
+###
+
+Now that the table is tidy with a numeric `year` column, three lines of **ggplot2** code plot all 112 observations. South Korea starts 3.75 births per woman above Germany in 1960, plunges through the 1970s and 1980s, and dips below Germany after 2000.
+
+### Exercise 11
+
+Improve the plot. Add a horizontal dashed line at the replacement level of `2.1` births per woman (`geom_hline(yintercept = 2.1, linetype = "dashed", color = "gray40")`), a title, a subtitle stating the main takeaway, human-readable axis labels, `color = NULL`, and a caption naming the source. Give the plot `theme_minimal()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: pivoting-longer-and-wider-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Add a horizontal dashed line at the replacement level of 2.1 births per woman (geom_hline(yintercept = 2.1, linetype = \"dashed\", color = \"gray40\")), a title, a subtitle stating the main takeaway, human-readable axis labels, color = NULL, and a caption naming the source. Give the plot theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: pivoting-longer-and-wider-11-answer
+#| echo: true
+#| message: false
+#| fig-alt: "Line chart of fertility rates in births per woman from 1960 to 2015 for Germany and South Korea, with a dashed horizontal line at the replacement rate of 2.1. Germany crosses below 2.1 in 1970, and South Korea falls from 6.16 in 1960 to cross below 2.1 in 1984 and below Germany after 2000."
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "fertility-two-countries-example.csv"
+) |>
+  read_csv() |>
+  pivot_longer(
+    -country,
+    names_to = "year",
+    values_to = "fertility",
+    names_transform = list(year = as.numeric)
+  ) |>
+  ggplot(aes(x = year, y = fertility, color = country)) +
+  geom_hline(yintercept = 2.1, linetype = "dashed", color = "gray40") +
+  geom_line(linewidth = 0.9) +
+  theme_minimal() +
+  labs(
+    title = "Fertility Rates in Germany and South Korea",
+    subtitle = "South Korea fell from 6.16 births per woman in 1960 to below replacement (2.1)\nin 1984, dropping below Germany after 2000",
+    x = "Year",
+    y = "Fertility rate (births per woman)",
+    color = NULL,
+    caption = "Source: dslabs package, Gapminder Foundation, 1960-2015"
+  )
+```
+
+###
+
+The dashed line at 2.1 births per woman marks the replacement rate needed to keep a population stable without migration. Germany fell below 2.1 in 1970 (2.04), and South Korea crossed below 2.1 in 1984 (1.98) on its way to 1.2 in 2004.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Plot fertility rates in Germany and South Korea
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: pivoting-longer-and-wider-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Plot fertility rates in Germany and South Korea In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+8b4d2e1 (HEAD -> main, origin/main) Plot fertility rates in Germany and South Korea
+3c9a1f0 Create analysis.qmd
+1e7b5a4 Initial commit
+```
+
+###
+
+Reshaping `"fertility-two-countries-example.csv"` was straightforward because each column header held only a four-digit year. Real spreadsheets often pack multiple variables into the column names or leave messy headers and duplicate rows that need extra wrangling.
+
+## Separating and cleaning variables
+
+Encoding multiple pieces of information inside a single column header is not recommended, yet spreadsheets do it all the time. This topic splits and combines compound column names with `separate_wider_delim()` and `unite()`, cleans messy spreadsheet headers and duplicates with **janitor**, and plots the joint trajectories of fertility and life expectancy in Germany and South Korea.
+
+### Exercise 1
+
+Start a new chunk with `#| message: false` that locates `"life-expectancy-and-fertility-two-countries-example.csv"` inside `system.file("extdata", package = "dslabs")`, reads it with `read_csv()`, and selects columns `1:5`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: separating-and-cleaning-variables-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk with #| message: false that locates \"life-expectancy-and-fertility-two-countries-example.csv\" inside system.file(\"extdata\", package = \"dslabs\"), reads it with read_csv(), and selects columns 1:5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: separating-and-cleaning-variables-1-answer
+#| echo: true
+#| message: false
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "life-expectancy-and-fertility-two-countries-example.csv"
+) |>
+  read_csv() |>
+  select(1:5)
+```
+
+###
+
+This wide spreadsheet stores two variables, fertility and life expectancy, across 112 measurement columns whose names encode both the year and the variable (`1960_fertility`, `1960_life_expectancy`, and so on). In 1960, Germany had a life expectancy of 69.3 years versus 53.0 years in South Korea.
+
+### Exercise 2
+
+In that chunk, replace `select(1:5)` with `pivot_longer(-country)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: separating-and-cleaning-variables-2
+#| echo: false
+learnr2::question(
+  "In that chunk, replace select(1:5) with pivot_longer(-country). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: separating-and-cleaning-variables-2-answer
+#| echo: true
+#| message: false
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "life-expectancy-and-fertility-two-countries-example.csv"
+) |>
+  read_csv() |>
+  pivot_longer(-country)
+```
+
+###
+
+We leave the default `names_to = "name"` and `values_to = "value"` for now because each header holds both a year and a variable name. The table has 224 rows, two per country-year observation, so fertility (`2.41`) and life expectancy (`69.3`) are still mixed in one `value` column.
+
+### Exercise 3
+
+In the R Terminal, run `?tidyr::separate_wider_delim`. Copy and paste the documentation for the `too_many` argument.
+
+```{r}
+#| label: separating-and-cleaning-variables-3
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?tidyr::separate_wider_delim. Copy and paste the documentation for the too_many argument.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+too_many: What should happen if a value separates into too many pieces?
+
+            • ‘"error"’, the default, will throw an error.
+
+            • ‘"debug"’ will add additional columns to the output to
+              help you locate and resolve the underlying problem.
+
+            • ‘"drop"’ will silently drop any extra pieces.
+
+            • ‘"merge"’ (‘separate_wider_delim()’ only) will merge
+              together any additional pieces.
+```
+
+###
+
+In our `name` column, `"1960_fertility"` splits on `"_"` into two pieces, whereas `"1960_life_expectancy"` has two underscores and splits into three pieces. Setting `too_many = "merge"` splits at the first underscore and merges `"life_expectancy"` back together instead of throwing an error.
+
+### Exercise 4
+
+Pipe `pivot_longer(-country)` in that chunk into `separate_wider_delim(name, delim = "_", names = c("year", "name"), too_many = "merge")`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: separating-and-cleaning-variables-4
+#| echo: false
+learnr2::question(
+  "Pipe pivot_longer(-country) in that chunk into separate_wider_delim(name, delim = \"_\", names = c(\"year\", \"name\"), too_many = \"merge\"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: separating-and-cleaning-variables-4-answer
+#| echo: true
+#| message: false
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "life-expectancy-and-fertility-two-countries-example.csv"
+) |>
+  read_csv() |>
+  pivot_longer(-country) |>
+  separate_wider_delim(
+    name,
+    delim = "_",
+    names = c("year", "name"),
+    too_many = "merge"
+  )
+```
+
+###
+
+Two related **tidyr** helpers handle other splitting rules: `separate_wider_position()` splits by fixed character widths, and `separate_wider_regex()` splits with regular expressions. Here `separate_wider_delim()` cleanly isolates the four-digit `year` from `"fertility"` and `"life_expectancy"` across all 224 rows.
+
+### Exercise 5
+
+Pipe that separated table into `pivot_wider()` and `mutate(year = as.integer(year))` to give each variable its own column and turn `year` into an integer. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: separating-and-cleaning-variables-5
+#| echo: false
+learnr2::question(
+  "Pipe that separated table into pivot_wider() and mutate(year = as.integer(year)) to give each variable its own column and turn year into an integer. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: separating-and-cleaning-variables-5-answer
+#| echo: true
+#| message: false
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "life-expectancy-and-fertility-two-countries-example.csv"
+) |>
+  read_csv() |>
+  pivot_longer(-country) |>
+  separate_wider_delim(
+    name,
+    delim = "_",
+    names = c("year", "name"),
+    too_many = "merge"
+  ) |>
+  pivot_wider() |>
+  mutate(year = as.integer(year))
+```
+
+###
+
+Because `names_from` and `values_from` default to `name` and `value`, calling `pivot_wider()` with no arguments spreads `fertility` and `life_expectancy` into separate columns. The resulting tidy table has 112 rows, one per country and year, rising in Germany from 69.3 years in 1960 to 70.6 in 1965.
+
+### Exercise 6
+
+Pipe that tidy table into `filter(year %in% c(1960, 1985, 2010, 2015))` to compare both variables across four milestone years. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: separating-and-cleaning-variables-6
+#| echo: false
+learnr2::question(
+  "Pipe that tidy table into filter(year %in% c(1960, 1985, 2010, 2015)) to compare both variables across four milestone years. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: separating-and-cleaning-variables-6-answer
+#| echo: true
+#| message: false
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "life-expectancy-and-fertility-two-countries-example.csv"
+) |>
+  read_csv() |>
+  pivot_longer(-country) |>
+  separate_wider_delim(
+    name,
+    delim = "_",
+    names = c("year", "name"),
+    too_many = "merge"
+  ) |>
+  pivot_wider() |>
+  mutate(year = as.integer(year)) |>
+  filter(year %in% c(1960, 1985, 2010, 2015))
+```
+
+###
+
+In 1960, South Korea trailed Germany in life expectancy by more than 16 years (53.0 versus 69.3). By 2010, South Korea had overtaken Germany (80.4 versus 80.3), reaching 81 years in 2015 compared with Germany's 80.8.
+
+### Exercise 7
+
+Test `unite()`, the inverse of separating, on the `admissions` dataset from **dslabs**: replace the code in that chunk so it pipes `admissions` into `pivot_longer(c(admitted, applicants))`, `unite(column_name, name, gender)`, and `pivot_wider(names_from = column_name, values_from = value)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: separating-and-cleaning-variables-7
+#| echo: false
+learnr2::question(
+  "Test unite(), the inverse of separating, on the admissions dataset from dslabs: replace the code in that chunk so it pipes admissions into pivot_longer(c(admitted, applicants)), unite(column_name, name, gender), and pivot_wider(names_from = column_name, values_from = value). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: separating-and-cleaning-variables-7-answer
+#| echo: true
+admissions |>
+  pivot_longer(c(admitted, applicants)) |>
+  unite(column_name, name, gender) |>
+  pivot_wider(names_from = column_name, values_from = value)
+```
+
+###
+
+Pivoting longer to an intermediate table, uniting two columns with `unite()`, and calling `pivot_wider()` is a standard recipe for reshaping multi-column groups into one row per unit. Across the 6 majors, Major A admitted 62% of 825 male applicants and 82% of 108 female applicants, whereas Major F admitted 6% of 373 men and 7% of 341 women.
+
+### Exercise 8
+
+Replace the code in that chunk to test `clean_names()` from **janitor**: pipe `admissions` into `rename("Academic Major" = major, "Applicant Gender" = gender, "% Admitted" = admitted, "Total Applicants" = applicants)`, `clean_names()`, and `head(4)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: separating-and-cleaning-variables-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to test clean_names() from janitor: pipe admissions into rename(\"Academic Major\" = major, \"Applicant Gender\" = gender, \"% Admitted\" = admitted, \"Total Applicants\" = applicants), clean_names(), and head(4). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: separating-and-cleaning-variables-8-answer
+#| echo: true
+admissions |>
+  rename(
+    "Academic Major" = major,
+    "Applicant Gender" = gender,
+    "% Admitted" = admitted,
+    "Total Applicants" = applicants
+  ) |>
+  clean_names() |>
+  head(4)
+```
+
+###
+
+Spreadsheets often use column names with spaces, capital letters, or punctuation that are awkward in R code. By default, `clean_names()` converts headers to lowercase words separated by underscores and translates `"%"` into `"percent"`, yielding `academic_major`, `applicant_gender`, `percent_admitted`, and `total_applicants`.
+
+### Exercise 9
+
+Replace the code in that chunk to test two more **janitor** helpers on `"murders.csv"` from `system.file("extdata", package = "dslabs")`: read the file with `read.csv(..., header = FALSE)` so the headers sit in row 1, pipe into `row_to_names(1)` to promote row 1 to column names, duplicate row 1 with `slice(c(1, 1:51))`, and pipe into `get_dupes()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: separating-and-cleaning-variables-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to test two more janitor helpers on \"murders.csv\" from system.file(\"extdata\", package = \"dslabs\"): read the file with read.csv(..., header = FALSE) so the headers sit in row 1, pipe into row_to_names(1) to promote row 1 to column names, duplicate row 1 with slice(c(1, 1:51)), and pipe into get_dupes(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: separating-and-cleaning-variables-9-answer
+#| echo: true
+#| message: false
+file.path(system.file("extdata", package = "dslabs"), "murders.csv") |>
+  read.csv(header = FALSE) |>
+  row_to_names(1) |>
+  slice(c(1, 1:51)) |>
+  get_dupes()
+```
+
+###
+
+Spreadsheets frequently store column names in the first row or contain accidentally duplicated records, while numeric matrices saved as tables can be fixed with **[tibble](https://tibble.tidyverse.org/)**'s `column_to_rownames()`. Here `row_to_names(1)` restores the five column names (`state` through `total`), and `get_dupes()` flags both copies of Alabama (`population` 4779736, `total` 135) with `dupe_count` equal to 2.
+
+### Exercise 10
+
+Replace the code in that chunk to separate the compound headers of `"life-expectancy-and-fertility-two-countries-example.csv"` in **data.table**: read the file with `fread()`, melt with `id.vars = "country"`, split `name` with `tstrsplit(name, "_", fixed = TRUE, type.convert = TRUE)` into `c("year", "name", "name2")`, rejoin non-missing `name2` pieces onto `name` before dropping `name2`, cast wide with `dcast(country + year ~ name, value.var = "value")`, and display `head(..., 6)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: separating-and-cleaning-variables-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to separate the compound headers of \"life-expectancy-and-fertility-two-countries-example.csv\" in data.table: read the file with fread(), melt with id.vars = \"country\", split name with tstrsplit(name, \"_\", fixed = TRUE, type.convert = TRUE) into c(\"year\", \"name\", \"name2\"), rejoin non-missing name2 pieces onto name before dropping name2, cast wide with dcast(country + year ~ name, value.var = \"value\"), and display head(..., 6). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: separating-and-cleaning-variables-10-answer
+#| echo: true
+dat_long <- file.path(
+  system.file("extdata", package = "dslabs"),
+  "life-expectancy-and-fertility-two-countries-example.csv"
+) |>
+  fread() |>
+  melt(id.vars = "country", variable.name = "name", value.name = "value")
+
+dat_long[, c("year", "name", "name2") :=
+           tstrsplit(name, "_", fixed = TRUE, type.convert = TRUE)]
+dat_long[, name := ifelse(is.na(name2), name, paste(name, name2, sep = "_"))][, name2 := NULL]
+
+dcast(dat_long, country + year ~ name, value.var = "value") |>
+  head(6)
+```
+
+###
+
+In **data.table**, `tstrsplit()` splits strings across columns in place and converts `"year"` to an integer when `type.convert = TRUE`. Unlike a tibble, which rounds display to three significant digits (`69.3`), a `data.table` prints both stored decimal places (`69.26` years for Germany in 1960).
+
+### Exercise 11
+
+Replace the code in that chunk with a **tidyverse** pipeline (with `#| message: false`) that reads `"life-expectancy-and-fertility-two-countries-example.csv"`, reshapes it into tidy `country`, `year`, `fertility`, and `life_expectancy` columns as in Exercise 5, and plots the joint trajectories of `life_expectancy` (y-axis) against `fertility` (x-axis) colored by `country` using `geom_path()` and `geom_point()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: separating-and-cleaning-variables-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a tidyverse pipeline (with #| message: false) that reads \"life-expectancy-and-fertility-two-countries-example.csv\", reshapes it into tidy country, year, fertility, and life_expectancy columns as in Exercise 5, and plots the joint trajectories of life_expectancy (y-axis) against fertility (x-axis) colored by country using geom_path() and geom_point(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: separating-and-cleaning-variables-11-answer
+#| echo: true
+#| message: false
+#| fig-alt: "Trajectory plot of life_expectancy against fertility for Germany and South Korea from 1960 to 2015, connected in time order with paths and points. South Korea moves from high fertility and low life expectancy in the lower right (around 6.2 and 53) to the upper left (around 1.4 and 81), converging with Germany's shorter climb from about 69 to 81."
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "life-expectancy-and-fertility-two-countries-example.csv"
+) |>
+  read_csv() |>
+  pivot_longer(-country) |>
+  separate_wider_delim(
+    name,
+    delim = "_",
+    names = c("year", "name"),
+    too_many = "merge"
+  ) |>
+  pivot_wider() |>
+  mutate(year = as.integer(year)) |>
+  ggplot(aes(x = fertility, y = life_expectancy, color = country)) +
+  geom_path() +
+  geom_point()
+```
+
+###
+
+Using `geom_path()` rather than `geom_line()` connects observations in row order from 1960 to 2015 instead of sorting left-to-right by fertility, preserving the small hook at the upper left where fertility edged back up after 2005. South Korea sweeps from the bottom right (`6.16` births, `53.0` years) all the way into the top left corner above Germany.
+
+### Exercise 12
+
+Improve the plot. Set `set.seed(1)` at the top of the chunk, keep `geom_path(linewidth = 0.8)`, show points and `geom_text_repel()` year labels only for the endpoint years `1960` and `2015` (`data = \(d) filter(d, year %in% c(1960, 2015))`, `show.legend = FALSE`), and apply `theme_minimal()` with a title, takeaway subtitle, human-readable axis labels with units, `color = NULL`, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: separating-and-cleaning-variables-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Set set.seed(1) at the top of the chunk, keep geom_path(linewidth = 0.8), show points and geom_text_repel() year labels only for the endpoint years 1960 and 2015 (data = \\(d) filter(d, year %in% c(1960, 2015)), show.legend = FALSE), and apply theme_minimal() with a title, takeaway subtitle, human-readable axis labels with units, color = NULL, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: separating-and-cleaning-variables-12-answer
+#| echo: true
+#| message: false
+#| fig-alt: "Trajectory plot of life expectancy in years against fertility rate in births per woman for Germany and South Korea from 1960 to 2015, with labeled endpoints at 1960 and 2015. South Korea moves from 6.16 births and 53.0 years in 1960 to 1.36 births and 81.0 years in 2015, overtaking Germany, which moves from 2.41 births and 69.3 years to 1.44 births and 80.8 years."
+set.seed(1)
+
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "life-expectancy-and-fertility-two-countries-example.csv"
+) |>
+  read_csv() |>
+  pivot_longer(-country) |>
+  separate_wider_delim(
+    name,
+    delim = "_",
+    names = c("year", "name"),
+    too_many = "merge"
+  ) |>
+  pivot_wider() |>
+  mutate(year = as.integer(year)) |>
+  ggplot(aes(x = fertility, y = life_expectancy, color = country)) +
+  geom_path(linewidth = 0.8) +
+  geom_point(data = \(d) filter(d, year %in% c(1960, 2015)), size = 2.5) +
+  geom_text_repel(
+    data = \(d) filter(d, year %in% c(1960, 2015)),
+    aes(label = year),
+    seed = 1,
+    show.legend = FALSE
+  ) +
+  theme_minimal() +
+  labs(
+    title = "Life Expectancy and Fertility in Germany and South Korea",
+    subtitle = "From 1960 to 2015, South Korea cut fertility by nearly five births\nand gained 28 years of life expectancy, overtaking Germany",
+    x = "Fertility rate (births per woman)",
+    y = "Life expectancy (years)",
+    color = NULL,
+    caption = "Source: dslabs package, Gapminder Foundation, 1960-2015"
+  )
+```
+
+###
+
+Passing an anonymous function `\(d) filter(d, year %in% c(1960, 2015))` to `data` inside `geom_point()` and `geom_text_repel()` filters the plotted data on the fly without breaking the pipe into intermediate objects. Over those 55 years, South Korea gained nearly 28 years of life expectancy while converging with Germany near 1.4 births per woman and 81 years.
+
+## Summary
+
+This tutorial covered [Chapter 11: Reshaping data](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/reshaping-data.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how to reshape wide and tidy tables with **tidyr** and **data.table**, split and combine compound column names, and clean messy spreadsheet headers and duplicates with **janitor**.
+
+For more complex reshaping patterns such as multiple value columns and regular-expression column splits, read the [Pivoting vignette](https://tidyr.tidyverse.org/articles/pivot.html) on the **tidyr** website and [Chapter 5: Data tidying](https://r4ds.hadley.nz/data-tidy.html) of *R for Data Science*.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/reshaping-data/blob/main/analysis.qmd
+```
+
+###
+
+Pivoting longer first and then separating or uniting columns before pivoting wider handles almost any spreadsheet layout in a handful of readable steps.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/reshaping-data/
+```
+
+###
+
+Now that your tables are in tidy form with one observation per row and one variable per column, the next chapter shows how to combine information spread across multiple tables with relational joins.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "reshaping-data")
+```

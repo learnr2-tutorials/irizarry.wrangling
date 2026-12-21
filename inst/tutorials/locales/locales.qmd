@@ -1,0 +1,1026 @@
+---
+title: "Locales"
+subtitle: "Configuring language, number, time zone, and encoding locales on Puerto Rico mortality data, and wrangling a Spanish student gradebook."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 14
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(ggrepel)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 14: Locales](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/locales.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how **[readr](https://readr.tidyverse.org/)** locales control month names, decimal and grouping marks, time zones, and character encodings on Puerto Rico mortality records and a Spanish student gradebook from **[dslabs](https://cran.r-project.org/package=dslabs)**.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `locales`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Locales"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named locales. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Locales\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Computer settings change depending on language and location, and being unaware of this possibility can make certain data wrangling challenges difficult to overcome. In R, a *locale* refers to a suite of settings that dictate how the system behaves with respect to cultural conventions for dates, numbers, time zones, and character encodings.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **dslabs**, and **[ggrepel](https://ggrepel.slowkow.com/)**, with `#| message: false` so the startup messages stay out of the rendered page. Install any package you do not have. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, and ggrepel, with #| message: false so the startup messages stay out of the rendered page. Install any package you do not have. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(ggrepel)
+```
+
+###
+
+Locales in R affect how character vectors are sorted, how dates, numbers, and currencies are formatted, and even which language R uses for warnings and error messages. Loading **tidyverse** attaches **readr**, whose `locale()` function lets you override those conventions cleanly inside individual import calls instead of mutating your whole R session.
+
+## Locale settings and Puerto Rico mortality
+
+The purpose of a locale is to group together five settings that govern data import: month and day names, standard date formats, the default time zone, character encoding for non-ASCII text, and the symbols for decimals and number groupings. This topic tests each setting in **readr** and then applies Spanish date parsing to `pr_death_counts` from **dslabs**, covering 1,201 daily mortality counts from Puerto Rico's Spanish-language Demographic Registry around Hurricane Maria.
+
+### Exercise 1
+
+In the R Terminal, run `Sys.getlocale()` to inspect your operating system's active R locale categories. CP/CR.
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-1
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run Sys.getlocale() to inspect your operating system's active R locale categories. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-1-answer
+#| echo: true
+Sys.getlocale()
+```
+
+###
+
+R breaks the system locale into categories such as `LC_COLLATE` for string sorting, `LC_TIME` for date formatting, `LC_MONETARY` for currency, `LC_MESSAGES` for translated messages, and `LC_NUMERIC` for numbers. Although `Sys.setlocale()` can change these categories for the current R session, altering `LC_NUMERIC` can cause unexpected problems with decimal points, and valid locale strings vary across Windows, macOS, and Linux.
+
+### Exercise 2
+
+Start a new chunk in `analysis.qmd` that calls `locale()` to display the default **readr** locale object. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-2
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that calls locale() to display the default readr locale object. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-2-answer
+#| echo: true
+locale()
+```
+
+###
+
+Unlike `Sys.setlocale()`, **readr**'s `locale()` works identically on every operating system without modifying global session state. By default, it formats numbers as `123,456.78`, parses dates and times with `%AD / %AT`, assigns the `UTC` time zone, reads `UTF-8` text, and uses English day and month names (`Sunday` through `Saturday` and `January` through `December`).
+
+### Exercise 3
+
+Replace the code in that chunk so that it prints `length(date_names_langs())` and then calls `locale(date_names = "es")` to inspect Spanish day and month names. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it prints length(date_names_langs()) and then calls locale(date_names = \"es\") to inspect Spanish day and month names. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-3-answer
+#| echo: true
+length(date_names_langs())
+locale(date_names = "es")
+```
+
+###
+
+`date_names_langs()` ships built-in month and weekday names for 185 language codes, independent of which system locales are installed on your computer. Passing `date_names = "es"` replaces the English calendar with lowercase Spanish days (`domingo` through `sábado`), full and abbreviated months (`enero (ene.)` through `diciembre (dic.)`), and `a. m./p. m.` markers.
+
+### Exercise 4
+
+Replace the code in that chunk so that it parses the French date vector `c("14 juillet 1789", "01 janvier 1803", "05 juillet 1962")` with `parse_date()`, using `format = "%d %B %Y"` and `locale = locale(date_names = "fr")`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it parses the French date vector c(\"14 juillet 1789\", \"01 janvier 1803\", \"05 juillet 1962\") with parse_date(), using format = \"%d %B %Y\" and locale = locale(date_names = \"fr\"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-4-answer
+#| echo: true
+parse_date(
+  c("14 juillet 1789", "01 janvier 1803", "05 juillet 1962"),
+  format = "%d %B %Y",
+  locale = locale(date_names = "fr")
+)
+```
+
+###
+
+In `format = "%d %B %Y"`, `%d` matches a two-digit day, `%B` matches a full month name in the active locale (`juillet` and `janvier` under `"fr"`), and `%Y` matches a four-digit year. `parse_date()` returns a standard `Date` vector printed in ISO 8601 order: `"1789-07-14"`, `"1803-01-01"`, and `"1962-07-05"`.
+
+### Exercise 5
+
+Replace the code in that chunk so that it stores `euro_raw <- c("12.345,67 €", "9.876,54 €", "3.456,78 €", "5.432,10 €")` and returns a named `list()` comparing `parse_number(euro_raw)` under the default locale with `parse_number(euro_raw, locale = locale(decimal_mark = ",", grouping_mark = "."))`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it stores euro_raw <- c(\"12.345,67 €\", \"9.876,54 €\", \"3.456,78 €\", \"5.432,10 €\") and returns a named list() comparing parse_number(euro_raw) under the default locale with parse_number(euro_raw, locale = locale(decimal_mark = \",\", grouping_mark = \".\")). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-5-answer
+#| echo: true
+euro_raw <- c("12.345,67 €", "9.876,54 €", "3.456,78 €", "5.432,10 €")
+list(
+  default_locale = parse_number(euro_raw),
+  european_locale = parse_number(
+    euro_raw,
+    locale = locale(decimal_mark = ",", grouping_mark = ".")
+  )
+)
+```
+
+###
+
+Many European countries use a period to group thousands and a comma to mark decimals, the exact reverse of US English convention. Without a custom locale, `parse_number()` strips the comma and misreads `"12.345,67 €"` as `12.34567`—off by a factor of a thousand—whereas setting `decimal_mark = ","` and `grouping_mark = "."` recovers `12345.67`, `9876.54`, `3456.78`, and `5432.10` while ignoring the `€` symbol.
+
+### Exercise 6
+
+Replace the code in that chunk so that it uses `str_subset()` from **[stringr](https://stringr.tidyverse.org/)** on `OlsonNames()` with the pattern `"^America/(New_York|Puerto_Rico|Chicago|Los_Angeles)$"`, and then compares `parse_datetime("2017-09-20 06:15:00")` with `parse_datetime("2017-09-20 06:15:00", locale = locale(tz = "America/Puerto_Rico")) |> with_tz("UTC")` inside a named `list()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it uses str_subset() from stringr on OlsonNames() with the pattern \"^America/(New_York|Puerto_Rico|Chicago|Los_Angeles)$\", and then compares parse_datetime(\"2017-09-20 06:15:00\") with parse_datetime(\"2017-09-20 06:15:00\", locale = locale(tz = \"America/Puerto_Rico\")) |> with_tz(\"UTC\") inside a named list(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-6-answer
+#| echo: true
+str_subset(OlsonNames(), "^America/(New_York|Puerto_Rico|Chicago|Los_Angeles)$")
+list(
+  utc_default = parse_datetime("2017-09-20 06:15:00"),
+  puerto_rico = parse_datetime(
+    "2017-09-20 06:15:00",
+    locale = locale(tz = "America/Puerto_Rico")
+  ) |> with_tz("UTC")
+)
+```
+
+###
+
+`OlsonNames()` lists all portable IANA time zone identifiers recognized across platforms, such as `"America/Puerto_Rico"` and `"America/New_York"`, which are much safer than legacy abbreviations like `"EST"` that some Linux systems omit. Hurricane Maria made landfall in Yabucoa at 6:15 a.m. Atlantic Standard Time on September 20, 2017, which `locale(tz = "America/Puerto_Rico")` anchors to `"2017-09-20 10:15:00 UTC"`, four hours later than the default `UTC` parse `"2017-09-20 06:15:00 UTC"`.
+
+### Exercise 7
+
+Replace the code in that chunk so that it locates `"calificaciones.csv"` inside `system.file("extdata", package = "dslabs")` with `file.path()` and passes that path to `guess_encoding()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it locates \"calificaciones.csv\" inside system.file(\"extdata\", package = \"dslabs\") with file.path() and passes that path to guess_encoding(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-7-answer
+#| echo: true
+file.path(system.file("extdata", package = "dslabs"), "calificaciones.csv") |>
+  guess_encoding()
+```
+
+###
+
+Character encoding is vital for reading non-ASCII letters such as Spanish `ñ` and accented vowels, and files exported from older systems often use a single-byte encoding rather than `UTF-8`. `guess_encoding()` inspects the raw bytes of `calificaciones.csv` and ranks `"ISO-8859-1"` (Latin-1) first with `0.92` confidence, ahead of `"ISO-8859-2"` (`0.72`) and `"ISO-8859-9"` (`0.53`).
+
+### Exercise 8
+
+Replace the code in that chunk so that it prints a named `list()` comparing the first three lines of `"calificaciones.csv"` read via `read_lines(..., n_max = 3)` under the default `UTF-8` locale against all lines read via `read_lines(..., locale = locale(encoding = "ISO-8859-1"))`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it prints a named list() comparing the first three lines of \"calificaciones.csv\" read via read_lines(..., n_max = 3) under the default UTF-8 locale against all lines read via read_lines(..., locale = locale(encoding = \"ISO-8859-1\")). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-8-answer
+#| echo: true
+fn <- file.path(system.file("extdata", package = "dslabs"), "calificaciones.csv")
+list(
+  utf8_default = read_lines(fn, n_max = 3),
+  latin1 = read_lines(fn, locale = locale(encoding = "ISO-8859-1"))
+)
+```
+
+###
+
+Under the default `UTF-8` encoding, non-ASCII bytes appear as raw hexadecimal escapes like `puntuaci\xf3n`, `Beyonc\xe9`, and `Bl\xfcmchen`. Specifying `encoding = "ISO-8859-1"` decodes all eight lines cleanly—one header row plus seven student records (`Beyoncé`, `Blümchen`, `João`, `López`, `Ñengo`, `Plácido`, and `Thalía`)—and reveals Spanish birthdates alongside comma-decimal scores such as `"87,5"`.
+
+### Exercise 9
+
+Now apply Spanish date parsing to `pr_death_counts` from **dslabs**, which records daily deaths extracted from Puerto Rico's Spanish-language Demographic Registry report. Replace the code in that chunk so that it parses `"20 de septiembre de 2017"` into `maria_date` using `parse_date()` with `format = "%d de %B de %Y"` and `locale = locale(date_names = "es")`, converts `pr_death_counts` to a tibble, classifies `date` into `"Before Maria"` (`date < maria_date`), `"First 30 days"` (`date <= maria_date + days(30)`), and `"Later months"`, and summarizes `days = n()`, `mean_deaths = num(mean(deaths), digits = 1)` (using `num()` from **[tibble](https://tibble.tidyverse.org/)**), and `max_deaths = max(deaths)` by `period`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it parses \"20 de septiembre de 2017\" into maria_date using parse_date() with format = \"%d de %B de %Y\" and locale = locale(date_names = \"es\"), converts pr_death_counts to a tibble, classifies date into \"Before Maria\" (date < maria_date), \"First 30 days\" (date <= maria_date + days(30)), and \"Later months\", and summarizes days = n(), mean_deaths = num(mean(deaths), digits = 1), and max_deaths = max(deaths) by period. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-9-answer
+#| echo: true
+maria_date <- parse_date(
+  "20 de septiembre de 2017",
+  format = "%d de %B de %Y",
+  locale = locale(date_names = "es")
+)
+
+as_tibble(pr_death_counts) |>
+  mutate(
+    period = case_when(
+      date < maria_date ~ "Before Maria",
+      date <= maria_date + days(30) ~ "First 30 days",
+      TRUE ~ "Later months"
+    )
+  ) |>
+  summarize(
+    days = n(),
+    mean_deaths = num(mean(deaths), digits = 1),
+    max_deaths = max(deaths),
+    .by = period
+  )
+```
+
+###
+
+Across the 993 days before September 20, 2017, Puerto Rico averaged `79.7` deaths per day with a single-day maximum of `125`. During the 31 days from landfall through October 20, 2017, average daily deaths jumped to `107.9` and peaked at `137`, then remained elevated at `88.0` across the remaining 177 days through April 15, 2018.
+
+### Exercise 10
+
+Replace the code in that chunk with a **[ggplot2](https://ggplot2.tidyverse.org/)** scatterplot of daily `deaths` against `date` for all 1,201 rows of `pr_death_counts`, adding points with `alpha = 0.3`, a smooth LOESS curve (`method = "loess"`, `formula = y ~ x`, `span = 0.08`, `se = FALSE`), and a dashed vertical line (`geom_vline()`) at `parse_date("20 de septiembre de 2017", format = "%d de %B de %Y", locale = locale(date_names = "es"))`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a ggplot2 scatterplot of daily deaths against date for all 1,201 rows of pr_death_counts, adding points with alpha = 0.3, a smooth LOESS curve (method = \"loess\", formula = y ~ x, span = 0.08, se = FALSE), and a dashed vertical line (geom_vline()) at parse_date(\"20 de septiembre de 2017\", format = \"%d de %B de %Y\", locale = locale(date_names = \"es\")). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of daily deaths against date in Puerto Rico from January 2015 to April 2018, overlaid with a smooth curve and a dashed vertical line at September 20, 2017. Daily deaths oscillate seasonally near 75 to 90 before surging sharply above 130 right at the dashed line."
+as_tibble(pr_death_counts) |>
+  ggplot(aes(x = date, y = deaths)) +
+  geom_point(alpha = 0.3) +
+  geom_smooth(method = "loess", formula = y ~ x, span = 0.08, se = FALSE) +
+  geom_vline(
+    xintercept = parse_date(
+      "20 de septiembre de 2017",
+      format = "%d de %B de %Y",
+      locale = locale(date_names = "es")
+    ),
+    linetype = "dashed"
+  )
+```
+
+###
+
+Because `parse_date()` converts `"20 de septiembre de 2017"` into a true `Date` object (`2017-09-20`), `geom_vline()` places the dashed marker on the exact numeric day scale used by `date`. Even before styling, the smooth curve exposes mild winter peaks near 90 deaths per day in 2015–2017 dwarfed by the sudden spike after Hurricane Maria.
+
+### Exercise 11
+
+Improve the plot. Format the x-axis every 6 months with `"%b %Y"` labels (`scale_x_date(date_breaks = "6 months", date_labels = "%b %Y")`), color the smooth curve `"#d95f02"`, apply `theme_minimal()`, and add a Title Case title, a subtitle stating the takeaway, human-readable axis labels, and a caption naming the data source. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Format the x-axis every 6 months with \"%b %Y\" labels (scale_x_date(date_breaks = \"6 months\", date_labels = \"%b %Y\")), color the smooth curve \"#d95f02\", apply theme_minimal(), and add a Title Case title, a subtitle stating the takeaway, human-readable axis labels, and a caption naming the data source. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-11-answer
+#| echo: true
+#| fig-alt: "Scatterplot of 1,201 daily death counts in Puerto Rico from January 2015 through April 2018 with six-month date labels, an orange LOESS trend line, and a dashed vertical line on September 20, 2017. Daily mortality jumped from roughly 80 to a peak of 137 on September 25, 2017, and stayed elevated for months."
+as_tibble(pr_death_counts) |>
+  ggplot(aes(x = date, y = deaths)) +
+  geom_point(alpha = 0.25, size = 1.1) +
+  geom_smooth(
+    method = "loess",
+    formula = y ~ x,
+    span = 0.08,
+    se = FALSE,
+    color = "#d95f02",
+    linewidth = 0.9
+  ) +
+  geom_vline(
+    xintercept = parse_date(
+      "20 de septiembre de 2017",
+      format = "%d de %B de %Y",
+      locale = locale(date_names = "es")
+    ),
+    linetype = "dashed"
+  ) +
+  scale_x_date(date_breaks = "6 months", date_labels = "%b %Y") +
+  theme_minimal() +
+  labs(
+    title = "Daily Deaths in Puerto Rico Around Hurricane Maria",
+    subtitle = "Daily mortality jumped from roughly 80 to a peak of 137 after\nlandfall on September 20, 2017, and stayed elevated into 2018",
+    x = "Date",
+    y = "Reported daily deaths",
+    caption = "Source: dslabs package, Puerto Rico Demographic Registry, 2015–2018 (1,201 days)"
+  )
+```
+
+###
+
+All 1,201 days from January 1, 2015 through April 15, 2018 have complete counts, with a minimum of `49` deaths on November 29, 2015 and a maximum of `137` on September 25, 2017, five days after landfall. Six-month axis ticks (`Jan 2015`, `Jul 2015`, and so on) make it easy to compare post-Maria autumn mortality directly against the quiet Septembers and Octobers of 2015 and 2016.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Plot Puerto Rico daily mortality around Hurricane Maria
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: locale-settings-and-puerto-rico-mortality-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Plot Puerto Rico daily mortality around Hurricane Maria In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c2a4f1 (HEAD -> main, origin/main) Plot Puerto Rico daily mortality around Hurricane Maria
+4e8b1d3 Load tidyverse, dslabs, and ggrepel
+1f6a0c8 Initial commit
+```
+
+###
+
+Committing after your first finished visualization preserves a clean checkpoint before you start a second analysis chunk. Keep your first plot chunk intact in `analysis.qmd` as you move on to the Spanish gradebook in the next section, so your final page shows both plots.
+
+## Wrangling a Spanish gradebook
+
+Real-world datasets frequently combine multiple locale differences inside a single file. In `calificaciones.csv` from **dslabs**, seven students have homework scores, birthdates, and submission timestamps: the columns represent student name (`nombre`), date of birth (`f.n.`), submission timestamp (`estampa`), and homework score (`puntuación`), and our goal is to recover true scores on a 0–100 scale, compute each student's age, and check whether anyone missed the midnight deadline on September 21, 2023.
+
+### Exercise 1
+
+Start a second chunk in `analysis.qmd` that reads `"calificaciones.csv"` from `system.file("extdata", package = "dslabs")` with `read_csv()`, setting `locale = locale(encoding = "ISO-8859-1")` and `show_col_types = FALSE`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-1
+#| echo: false
+learnr2::question(
+  "Start a second chunk in analysis.qmd that reads \"calificaciones.csv\" from system.file(\"extdata\", package = \"dslabs\") with read_csv(), setting locale = locale(encoding = \"ISO-8859-1\") and show_col_types = FALSE. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-1-answer
+#| echo: true
+file.path(system.file("extdata", package = "dslabs"), "calificaciones.csv") |>
+  read_csv(
+    locale = locale(encoding = "ISO-8859-1"),
+    show_col_types = FALSE
+  )
+```
+
+###
+
+Setting `encoding = "ISO-8859-1"` fixes the accented letters in `nombre` and `puntuación`, yet the last column—which is supposed to contain homework scores between 0 and 100—shows numbers from `830` to `990`! This happens because the file writes European decimals like `"87,5"`, and `read_csv()` treats `,` as its default thousands grouping mark, silently multiplying every score by 10.
+
+### Exercise 2
+
+Replace the code in your second chunk so that `locale()` includes both `decimal_mark = ","` and `encoding = "ISO-8859-1"` inside `read_csv()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-2
+#| echo: false
+learnr2::question(
+  "Replace the code in your second chunk so that locale() includes both decimal_mark = \",\" and encoding = \"ISO-8859-1\" inside read_csv(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-2-answer
+#| echo: true
+file.path(system.file("extdata", package = "dslabs"), "calificaciones.csv") |>
+  read_csv(
+    locale = locale(decimal_mark = ",", encoding = "ISO-8859-1"),
+    show_col_types = FALSE
+  )
+```
+
+###
+
+Passing `decimal_mark = ","` automatically flips `grouping_mark` to `"."` and restores `puntuación` to its true 0–100 scale, running from `83.0` (`Thalía`) to `99.0` (`Blümchen`) with a mean of `91.3`. Notice, however, that `f.n.` remains a `<chr>` column (`"04 de septiembre de 1981"`) rather than a `<date>`.
+
+### Exercise 3
+
+In the R Terminal, test what happens if you try to parse two of those Spanish birthdates with `dmy()` from **[lubridate](https://lubridate.tidyverse.org/)** by running `dmy(c("04 de septiembre de 1981", "20 de abril de 1980"))`. CP/CR.
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-3
+#| echo: false
+learnr2::question(
+  "In the R Terminal, test what happens if you try to parse two of those Spanish birthdates with dmy() from lubridate by running dmy(c(\"04 de septiembre de 1981\", \"20 de abril de 1980\")). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Warning message:
+All formats failed to parse. No formats found. 
+[1] NA NA
+```
+
+###
+
+Nothing gets converted, and `dmy()` returns `NA` with a warning because it checks month names against your session's English `LC_TIME` locale (`September` and `April`, not `septiembre` and `abril`). Whenever dates include non-English words like `"de"` and Spanish month names, **readr**'s `parse_date()` with an explicit `locale(date_names = "es")` is far cleaner and more portable.
+
+### Exercise 4
+
+Replace the code in your second chunk so that it pipes the `read_csv()` result into `mutate()` from **[dplyr](https://dplyr.tidyverse.org/)** and converts `f.n.` with `parse_date(f.n., format = "%d de %B de %Y", locale = locale(date_names = "es"))`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-4
+#| echo: false
+learnr2::question(
+  "Replace the code in your second chunk so that it pipes the read_csv() result into mutate() from dplyr and converts f.n. with parse_date(f.n., format = \"%d de %B de %Y\", locale = locale(date_names = \"es\")). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-4-answer
+#| echo: true
+file.path(system.file("extdata", package = "dslabs"), "calificaciones.csv") |>
+  read_csv(
+    locale = locale(decimal_mark = ",", encoding = "ISO-8859-1"),
+    show_col_types = FALSE
+  ) |>
+  mutate(
+    f.n. = parse_date(
+      f.n.,
+      format = "%d de %B de %Y",
+      locale = locale(date_names = "es")
+    )
+  )
+```
+
+###
+
+In `format = "%d de %B de %Y"`, the literal `" de "` substrings match the Spanish prepositions surrounding `%B`, converting all seven birthdates without a single `NA`. The parsed dates span half a century, from `1931-06-10` (`João`) and `1941-01-24` (`Plácido`) to `1981-09-04` (`Beyoncé`) and `1981-12-15` (`Ñengo`).
+
+### Exercise 5
+
+Even better, `read_csv()` can parse the Spanish dates directly during import. Replace the code in your second chunk so that `read_csv()` receives a single `locale()` with four arguments: `date_names = "es"`, `date_format = "%d de %B de %Y"`, `decimal_mark = ","`, and `encoding = "ISO-8859-1"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-5
+#| echo: false
+learnr2::question(
+  "Replace the code in your second chunk so that read_csv() receives a single locale() with four arguments: date_names = \"es\", date_format = \"%d de %B de %Y\", decimal_mark = \",\", and encoding = \"ISO-8859-1\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-5-answer
+#| echo: true
+file.path(system.file("extdata", package = "dslabs"), "calificaciones.csv") |>
+  read_csv(
+    locale = locale(
+      date_names = "es",
+      date_format = "%d de %B de %Y",
+      decimal_mark = ",",
+      encoding = "ISO-8859-1"
+    ),
+    show_col_types = FALSE
+  )
+```
+
+###
+
+Bundling `date_names`, `date_format`, `decimal_mark`, and `encoding` inside one `locale()` call lets `read_csv()` return `nombre` (`<chr>`), `f.n.` (`<date>`), `estampa` (`<dttm>`), and `puntuación` (`<dbl>`) ready for analysis on import. Notice that `estampa` still parsed automatically because `"2023-09-22 02:11:02"` already follows the ISO 8601 `%AD %AT` datetime pattern.
+
+### Exercise 6
+
+Replace the code in your second chunk so that it pipes that imported tibble into `mutate()` to compute each student's age in completed years on the deadline date (`make_date(2023, 9, 21)`) using `edad = floor(time_length(make_date(2023, 9, 21) - f.n., unit = "years"))`, selects `nombre`, `f.n.`, `edad`, and `puntuación`, and sorts from youngest to oldest with `arrange(edad)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-6
+#| echo: false
+learnr2::question(
+  "Replace the code in your second chunk so that it pipes that imported tibble into mutate() to compute each student's age in completed years on the deadline date (make_date(2023, 9, 21)) using edad = floor(time_length(make_date(2023, 9, 21) - f.n., unit = \"years\")), selects nombre, f.n., edad, and puntuación, and sorts from youngest to oldest with arrange(edad). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-6-answer
+#| echo: true
+file.path(system.file("extdata", package = "dslabs"), "calificaciones.csv") |>
+  read_csv(
+    locale = locale(
+      date_names = "es",
+      date_format = "%d de %B de %Y",
+      decimal_mark = ",",
+      encoding = "ISO-8859-1"
+    ),
+    show_col_types = FALSE
+  ) |>
+  mutate(
+    edad = floor(time_length(make_date(2023, 9, 21) - f.n., unit = "years"))
+  ) |>
+  select(nombre, f.n., edad, puntuación) |>
+  arrange(edad)
+```
+
+###
+
+Anchoring age to the assignment date `make_date(2023, 9, 21)` instead of `today()` keeps your Quarto report reproducible no matter which year someone re-renders it. On September 21, 2023, the seven students range from `41` (`Ñengo`, born December 15, 1981) and `42` (`Beyoncé`, who turned 42 seventeen days earlier on September 4) up to `82` (`Plácido`) and `92` (`João`).
+
+### Exercise 7
+
+Now check whether any student missed the deadline of September 21, 2023 before midnight (that is, submitted at or after midnight on September 22). Replace the code in your second chunk so that it imports `calificaciones.csv` with the same four-setting `locale()`, computes `estampa_ny = with_tz(estampa, tzone = "America/New_York")`, `hora_ny = format(estampa_ny, "%Y-%m-%d %H:%M:%S %Z")`, `tarde_utc = estampa >= make_datetime(2023, 9, 22, tz = "UTC")`, and `tarde_ny = estampa_ny >= make_datetime(2023, 9, 22, tz = "America/New_York")`, and selects `nombre`, `hora_ny`, `tarde_utc`, and `tarde_ny`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-7
+#| echo: false
+learnr2::question(
+  "Replace the code in your second chunk so that it imports calificaciones.csv with the same four-setting locale(), computes estampa_ny = with_tz(estampa, tzone = \"America/New_York\"), hora_ny = format(estampa_ny, \"%Y-%m-%d %H:%M:%S %Z\"), tarde_utc = estampa >= make_datetime(2023, 9, 22, tz = \"UTC\"), and tarde_ny = estampa_ny >= make_datetime(2023, 9, 22, tz = \"America/New_York\"), and selects nombre, hora_ny, tarde_utc, and tarde_ny. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-7-answer
+#| echo: true
+file.path(system.file("extdata", package = "dslabs"), "calificaciones.csv") |>
+  read_csv(
+    locale = locale(
+      date_names = "es",
+      date_format = "%d de %B de %Y",
+      decimal_mark = ",",
+      encoding = "ISO-8859-1"
+    ),
+    show_col_types = FALSE
+  ) |>
+  mutate(
+    estampa_ny = with_tz(estampa, tzone = "America/New_York"),
+    hora_ny = format(estampa_ny, "%Y-%m-%d %H:%M:%S %Z"),
+    tarde_utc = estampa >= make_datetime(2023, 9, 22, tz = "UTC"),
+    tarde_ny = estampa_ny >= make_datetime(2023, 9, 22, tz = "America/New_York")
+  ) |>
+  select(nombre, hora_ny, tarde_utc, tarde_ny)
+```
+
+###
+
+Because `tz(estampa)` defaults to `"UTC"`, comparing raw `estampa` against midnight flags three students—`Beyoncé` (`02:11:02 UTC`), `Blümchen` (`03:23:05 UTC`), and `López` (`01:06:59 UTC`)—as late (`tarde_utc` is `TRUE`). Converting those UTC server timestamps to Eastern time (`EDT`, four hours behind UTC in September) shows that every student actually submitted on the evening of September 21 between `18:43:28 EDT` (`João`) and `23:23:05 EDT` (`Blümchen`), so `tarde_ny` is `FALSE` for all seven!
+
+### Exercise 8
+
+Be careful not to confuse converting a UTC timestamp (`with_tz()`) with declaring a non-UTC time zone during import (`locale(tz = ...)`). In the R Terminal, check what happens if you mistakenly read `"2023-09-22 02:11:02"` with `parse_datetime("2023-09-22 02:11:02", locale = locale(tz = "America/New_York"))` instead of reading it as UTC and calling `with_tz(..., "America/New_York")`. Run both expressions inside `list()` in the R Terminal. CP/CR.
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-8
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run list(parsed_as_ny = parse_datetime(\"2023-09-22 02:11:02\", locale = locale(tz = \"America/New_York\")), converted_from_utc = with_tz(parse_datetime(\"2023-09-22 02:11:02\"), \"America/New_York\")). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-8-answer
+#| echo: true
+list(
+  parsed_as_ny = parse_datetime(
+    "2023-09-22 02:11:02",
+    locale = locale(tz = "America/New_York")
+  ),
+  converted_from_utc = with_tz(
+    parse_datetime("2023-09-22 02:11:02"),
+    "America/New_York"
+  )
+)
+```
+
+###
+
+`locale(tz = "America/New_York")` tells **readr** that the clock digits in the file were already written on a New York wall clock (`"2023-09-22 02:11:02 EDT"`), which would still mark `Beyoncé` more than two hours late. When a learning management server logs submissions in UTC, keep `locale()` at its default `tz = "UTC"` during import and use `with_tz()` afterward to display the same instant on the local wall clock (`"2023-09-21 22:11:02 EDT"`).
+
+### Exercise 9
+
+Replace the code in your second chunk with a rough plot of `puntuación` against `estampa_ny` (`with_tz(estampa, tzone = "America/New_York")`) for the seven students in `calificaciones.csv`, adding points (`geom_point()`), student name labels (`geom_text_repel()` after `set.seed(1)`), and a dashed vertical line (`geom_vline()`) at the Eastern midnight deadline `make_datetime(2023, 9, 22, tz = "America/New_York")`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-9
+#| echo: false
+learnr2::question(
+  "Replace the code in your second chunk with a rough plot of puntuación against estampa_ny (with_tz(estampa, tzone = \"America/New_York\")) for the seven students in calificaciones.csv, adding points (geom_point()), student name labels (geom_text_repel() after set.seed(1)), and a dashed vertical line (geom_vline()) at the Eastern midnight deadline make_datetime(2023, 9, 22, tz = \"America/New_York\"). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-9-answer
+#| echo: true
+#| fig-alt: "Scatterplot of homework score against Eastern Daylight Time submission timestamp on September 21, 2023 for seven students, labeled with student names and a dashed vertical line at midnight on September 22. All seven points sit to the left of the dashed midnight line, between 18:43 and 23:23, with scores from 83.0 to 99.0."
+set.seed(1)
+file.path(system.file("extdata", package = "dslabs"), "calificaciones.csv") |>
+  read_csv(
+    locale = locale(
+      date_names = "es",
+      date_format = "%d de %B de %Y",
+      decimal_mark = ",",
+      encoding = "ISO-8859-1"
+    ),
+    show_col_types = FALSE
+  ) |>
+  mutate(estampa_ny = with_tz(estampa, tzone = "America/New_York")) |>
+  ggplot(aes(x = estampa_ny, y = puntuación, label = nombre)) +
+  geom_point() +
+  geom_text_repel() +
+  geom_vline(
+    xintercept = make_datetime(2023, 9, 22, tz = "America/New_York"),
+    linetype = "dashed"
+  )
+```
+
+###
+
+Every student's point sits cleanly to the left of the dashed midnight deadline, with `João` submitting earliest (`5.28` hours before midnight, score `98.9`) and `Blümchen` submitting closest to the cutoff (`37` minutes before midnight, score `99.0`). Because `ISO-8859-1` decoded the names on import, **ggrepel** renders every accent and tilde (`Beyoncé`, `Blümchen`, `João`, `López`, `Ñengo`, `Plácido`, and `Thalía`) directly on the canvas.
+
+### Exercise 10
+
+Improve the gradebook plot. Color the points by whether the raw UTC timestamp crossed midnight (`"After Midnight in UTC"` vs `"Before Midnight in UTC"`), format the x-axis hourly with `"%I:%M %p"` labels from 6:00 PM to 12:15 AM Eastern time, set the y-axis limits to `c(80, 100)`, apply `theme_minimal()`, and add a Title Case title, a takeaway subtitle, human-readable axis and legend labels, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-10
+#| echo: false
+learnr2::question(
+  "Improve the gradebook plot. Color the points by whether the raw UTC timestamp crossed midnight (\"After Midnight in UTC\" vs \"Before Midnight in UTC\"), format the x-axis hourly with \"%I:%M %p\" labels from 6:00 PM to 12:15 AM Eastern time, set the y-axis limits to c(80, 100), apply theme_minimal(), and add a Title Case title, a takeaway subtitle, human-readable axis and legend labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: wrangling-a-spanish-gradebook-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of homework scores out of 100 against Eastern Daylight Time submission times from 06:00 PM to 12:00 AM on September 21, 2023 for seven students, colored by whether the raw UTC timestamp fell before or after midnight, with a dashed vertical line at 12:00 AM. João, Thalía, Plácido, and Ñengo submitted between 06:43 PM and 07:35 PM (before UTC midnight), while López, Beyoncé, and Blümchen submitted between 09:06 PM and 11:23 PM (after UTC midnight, yet still well before the local 12:00 AM deadline)."
+set.seed(1)
+file.path(system.file("extdata", package = "dslabs"), "calificaciones.csv") |>
+  read_csv(
+    locale = locale(
+      date_names = "es",
+      date_format = "%d de %B de %Y",
+      decimal_mark = ",",
+      encoding = "ISO-8859-1"
+    ),
+    show_col_types = FALSE
+  ) |>
+  mutate(
+    estampa_ny = with_tz(estampa, tzone = "America/New_York"),
+    utc_flag = if_else(
+      estampa >= make_datetime(2023, 9, 22, tz = "UTC"),
+      "After Midnight in UTC",
+      "Before Midnight in UTC"
+    )
+  ) |>
+  ggplot(aes(x = estampa_ny, y = puntuación, color = utc_flag, label = nombre)) +
+  geom_point(size = 2.8) +
+  geom_text_repel(size = 3.5, show.legend = FALSE) +
+  geom_vline(
+    xintercept = make_datetime(2023, 9, 22, tz = "America/New_York"),
+    linetype = "dashed"
+  ) +
+  scale_x_datetime(
+    limits = c(
+      make_datetime(2023, 9, 21, 18, 0, tz = "America/New_York"),
+      make_datetime(2023, 9, 22, 0, 15, tz = "America/New_York")
+    ),
+    date_breaks = "1 hour",
+    date_labels = "%I:%M %p"
+  ) +
+  scale_y_continuous(limits = c(80, 100)) +
+  theme_minimal() +
+  labs(
+    title = "Homework Scores and Local Submission Times on September 21, 2023",
+    subtitle = "Every student submitted before the Eastern midnight deadline,\nincluding the three flagged as late under default UTC timestamps",
+    x = "Submission time (Eastern Daylight Time)",
+    y = "Homework score (out of 100)",
+    color = "UTC timestamp",
+    caption = "Source: dslabs package, calificaciones.csv (7 students)"
+  )
+```
+
+###
+
+Coloring by the raw UTC cutoff shows why an 8:00 PM EDT threshold split the class in two: the four students who submitted before 8:00 PM EDT (`João`, `Thalía`, `Plácido`, and `Ñengo`) stayed on `2023-09-21` in UTC, while the three who submitted after 8:00 PM EDT (`López`, `Beyoncé`, and `Blümchen`) rolled onto `2023-09-22` in UTC despite turning in their work on time. Two highest scorers sit at opposite ends of the evening: `João` (`98.9` at `06:43 PM`) and `Blümchen` (`99.0` at `11:23 PM`).
+
+## Summary
+
+This tutorial covered [Chapter 14: Locales](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/locales.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how **readr** locales control month names, decimal and grouping marks, time zones, and character encodings on Puerto Rico mortality records and a Spanish student gradebook from **dslabs**.
+
+For a complete reference on date format specifications, number marks, and encodings in **readr**, read the [Locales vignette](https://readr.tidyverse.org/articles/locales.html). For more background on UTF-8, legacy encodings, and non-English string handling in R, see the [Non-English text section](https://r4ds.hadley.nz/strings.html#non-english-text) of *R for Data Science*.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/locales/blob/main/analysis.qmd
+```
+
+###
+
+Passing explicit `locale()` arguments inside `read_csv()`, `parse_date()`, and `parse_number()` keeps your `analysis.qmd` self-contained across operating systems, whereas `Sys.setlocale()` depends on which regional packs a collaborator's machine happens to have installed. Keeping encodings, decimal marks, and time zones explicit in code prevents silent tenfold score errors and false late-submission flags.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/locales/
+```
+
+###
+
+Whenever a new dataset shows escaped byte codes like `\xe9`, `NA` dates from non-English months, or decimals inflated by powers of ten, inspect the raw lines with `read_lines()` and `guess_encoding()` first. Solving all four locale settings right inside `read_csv()` leaves the rest of your pipeline clean and readable.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "locales")
+```

@@ -1,0 +1,1016 @@
+---
+title: "ggplot2"
+subtitle: "Layering points, labels, and aesthetic mappings on US gun murders, and adding log scales, reference lines, themes, and distribution geometries."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 8
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(ggrepel)
+library(ggthemes)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 8: ggplot2](https://rafalab.dfci.harvard.edu/dsbook-part-1/dataviz/ggplot2.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how **[ggplot2](https://ggplot2.tidyverse.org/)** builds graphs layer by layer from data, aesthetic mappings, and geometries on US gun murders from **[dslabs](https://cran.r-project.org/package=dslabs)**, and how logarithmic scales, reference lines, themes, and distribution geometries reveal patterns across states and student heights.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `ggplot2`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"ggplot2"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named ggplot2. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"ggplot2\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Exploratory data visualization is one of the greatest strengths of R, letting you go quickly from idea to data to plot with a balance of flexibility and ease. **ggplot2** breaks plots into components using a *grammar of graphics*, so learning a small set of building blocks lets you construct hundreds of different graphs.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **dslabs**, **[ggrepel](https://ggrepel.slowkow.com/)**, and **[ggthemes](https://jrnold.github.io/ggthemes/)**, with `#| message: false` so the startup messages stay out of the rendered page. Install any package you do not have. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, ggrepel, and ggthemes, with #| message: false so the startup messages stay out of the rendered page. Install any package you do not have. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(ggrepel)
+library(ggthemes)
+```
+
+###
+
+**ggplot2** is designed to work exclusively with data tables in tidy format, which simplifies plotting code once each observation sits in its own row and each variable in its own column. Loading **tidyverse** attaches **ggplot2** alongside **[dplyr](https://dplyr.tidyverse.org/)**, while **ggrepel** and **ggthemes** add non-overlapping text labels and extra plot styles.
+
+## Grammar of graphics on US gun murders
+
+The general approach in **ggplot2** is to construct a plot part by part by adding *layers* with `+` to a `ggplot` object initialized from a dataset. This section dissects the three core components of a graph — data, geometry, and aesthetic mappings — on the 2010 US gun murder dataset `murders` from **dslabs**.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that converts `murders` to a tibble, adds `pop_millions = population / 10^6`, and displays the first 6 rows with `head(6)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that converts murders to a tibble, adds pop_millions = population / 10^6, and displays the first 6 rows with head(6). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-1-answer
+#| echo: true
+as_tibble(murders) |>
+  mutate(pop_millions = population / 10^6) |>
+  head(6)
+```
+
+###
+
+Every **ggplot2** graph rests on three main components: the *data* table being summarized, the *geometry* (such as a scatterplot), and the *aesthetic mapping* connecting columns to visual cues like position and color. Even within the first 6 rows of `murders`, California (`37.3` million residents, `1,257` gun murders) dwarfs Alaska (`0.710` million residents, `19` gun murders).
+
+### Exercise 2
+
+In the R Terminal, define a plot object `p <- murders |> ggplot()` and inspect its class with `class(p)`. CP/CR.
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-2
+#| echo: false
+learnr2::question(
+  "In the R Terminal, define a plot object p <- murders |> ggplot() and inspect its class with class(p). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-2-answer
+#| echo: true
+p <- murders |> ggplot()
+class(p)
+```
+
+###
+
+The first step in creating a **ggplot2** graph is to define a `ggplot` object associated with the relevant data frame, either with `ggplot(data = murders)` or by piping `murders |> ggplot()`. `class(p)` includes `"ggplot2::ggplot"` and `"ggplot"`, confirming that `p` stores `murders` as its data component before any geometry is chosen.
+
+### Exercise 3
+
+Replace the code in your working chunk in `analysis.qmd` with `murders |> ggplot()` so Quarto evaluates and prints the initialized plot object. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-3
+#| echo: false
+learnr2::question(
+  "Replace the code in your working chunk in analysis.qmd with murders |> ggplot() so Quarto evaluates and prints the initialized plot object. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-3-answer
+#| echo: true
+#| fig-alt: "Blank grey plotting canvas with no axes, gridlines, points, or labels."
+murders |> ggplot()
+```
+
+###
+
+`murders |> ggplot()` renders a blank grey slate because no geometry has been defined yet. A plot appears because the `ggplot` object was not assigned to a variable, so R evaluated and printed it automatically.
+
+### Exercise 4
+
+Add a scatterplot geometry to that chunk with `+ geom_point(aes(x = population / 10^6, y = total))`, plotting total gun murders against population in millions. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-4
+#| echo: false
+learnr2::question(
+  "Add a scatterplot geometry to that chunk with + geom_point(aes(x = population / 10^6, y = total)), plotting total gun murders against population in millions. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-4-answer
+#| echo: true
+#| fig-alt: "Scatterplot of total gun murders against population in millions for 51 US jurisdictions. California sits near 37.3 million and 1,257 murders and Texas near 25.1 million and 805 murders, while more than forty smaller jurisdictions cluster below 10 million residents."
+murders |>
+  ggplot() +
+  geom_point(aes(x = population / 10^6, y = total))
+```
+
+###
+
+*Aesthetic mappings* defined inside `aes()` connect properties of the data with features of the graph, and like **dplyr** functions, `aes()` recognizes `population` and `total` directly from the data component without `murders$`. California (`37.3` million, `1,257` murders) and Texas (`25.1` million, `805` murders) anchor the upper right while over 40 smaller jurisdictions crowd below `10` million.
+
+### Exercise 5
+
+Add a second layer to that plot with `+ geom_text(aes(x = population / 10^6, y = total, label = abb))` so each point is labeled with its state abbreviation. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-5
+#| echo: false
+learnr2::question(
+  "Add a second layer to that plot with + geom_text(aes(x = population / 10^6, y = total, label = abb)) so each point is labeled with its state abbreviation. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-5-answer
+#| echo: true
+#| fig-alt: "Scatterplot of US gun murders against population in millions with two-letter state abbreviations drawn directly on top of each black dot. CA, TX, FL, NY, and PA are legible at the right, while dozens of abbreviations pile into an unreadable dark cluster near the bottom-left corner."
+murders |>
+  ggplot() +
+  geom_point(aes(x = population / 10^6, y = total)) +
+  geom_text(aes(x = population / 10^6, y = total, label = abb))
+```
+
+###
+
+`geom_text()` and `geom_label()` add text without and with a rectangle behind each string, and placing `label = abb` outside `aes()` would fail with an error because `abb` lives in the plot's data component rather than your workspace. `"CA"`, `"TX"`, `"FL"`, `"NY"`, and `"PA"` are readable on the right, whereas dozens of abbreviations collide directly over their dots near `(0, 0)`.
+
+### Exercise 6
+
+Move `aes(x = population / 10^6, y = total)` inside `ggplot()` as a *global* aesthetic mapping, leave `geom_point()` with no arguments, and override the global mapping locally inside `geom_text(aes(x = 10, y = 800, label = "Hello there!"))`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-6
+#| echo: false
+learnr2::question(
+  "Move aes(x = population / 10^6, y = total) inside ggplot() as a global aesthetic mapping, leave geom_point() with no arguments, and override the global mapping locally inside geom_text(aes(x = 10, y = 800, label = \"Hello there!\")). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-6-answer
+#| echo: true
+#| fig-alt: "Scatterplot of US gun murders against population in millions for 51 jurisdictions, with the single text string Hello there! printed in the empty upper-left region at x = 10 and y = 800."
+murders |>
+  ggplot(aes(x = population / 10^6, y = total)) +
+  geom_point() +
+  geom_text(aes(x = 10, y = 800, label = "Hello there!"))
+```
+
+###
+
+Defining an aesthetic mapping inside `ggplot()` sets a global default inherited by every added geometry, while local definitions inside a layer override the global mapping. `geom_point()` still plots all 51 jurisdictions from `population` and `total`, whereas `geom_text()` ignores them to place `"Hello there!"` in open space at `10` million residents and `800` murders.
+
+### Exercise 7
+
+Restore state abbreviations in `geom_text(aes(label = abb))` and supply two non-aesthetic arguments outside `aes()`: set `size = 3` in `geom_point()` and `nudge_x = 1.5` in `geom_text()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-7
+#| echo: false
+learnr2::question(
+  "Restore state abbreviations in geom_text(aes(label = abb)) and supply two non-aesthetic arguments outside aes(): set size = 3 in geom_point() and nudge_x = 1.5 in geom_text(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-7-answer
+#| echo: true
+#| fig-alt: "Scatterplot of US gun murders against population in millions with enlarged black points of size 3 and state abbreviations shifted 1.5 units to the right of each point. Large states like CA, TX, FL, NY, and PA are separated from their dots, while small states below 10 million still overlap."
+murders |>
+  ggplot(aes(x = population / 10^6, y = total)) +
+  geom_point(size = 3) +
+  geom_text(aes(label = abb), nudge_x = 1.5)
+```
+
+###
+
+Geometry arguments outside `aes()`, such as `size = 3` and `nudge_x = 1.5`, apply a fixed visual setting rather than mapping a variable from the data. Shifting each label `1.5` million residents to the right lifts `"CA"`, `"TX"`, `"FL"`, `"NY"`, and `"PA"` clear of their enlarged points, though the small states below `10` million still overlap one another.
+
+### Exercise 8
+
+Drop `geom_text()` for one step and pass `color = "blue"` outside `aes()` in `geom_point(color = "blue", size = 3)` to see how `color` acts as a non-aesthetic argument. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-8
+#| echo: false
+learnr2::question(
+  "Drop geom_text() for one step and pass color = \"blue\" outside aes() in geom_point(color = \"blue\", size = 3) to see how color acts as a non-aesthetic argument. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-8-answer
+#| echo: true
+#| fig-alt: "Scatterplot of US gun murders against population in millions with all 51 points colored solid blue at size 3 and no legend."
+murders |>
+  ggplot(aes(x = population / 10^6, y = total)) +
+  geom_point(color = "blue", size = 3)
+```
+
+###
+
+When `color = "blue"` sits outside `aes()`, it changes the color of all 51 points uniformly rather than mapping categories from the data. Because no variable is mapped to color, **ggplot2** adds no legend to the margin.
+
+### Exercise 9
+
+Move `color` inside `aes()` as `geom_point(aes(color = region), size = 3)` so each US Census region receives a distinct color. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-9
+#| echo: false
+learnr2::question(
+  "Move color inside aes() as geom_point(aes(color = region), size = 3) so each US Census region receives a distinct color. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-9-answer
+#| echo: true
+#| fig-alt: "Scatterplot of US gun murders against population in millions with points colored by the four US Census regions — Northeast, South, North Central, and West — accompanied by an automatic color legend."
+murders |>
+  ggplot(aes(x = population / 10^6, y = total)) +
+  geom_point(aes(color = region), size = 3)
+```
+
+###
+
+Mapping `color = region` inside `aes()` automatically assigns a different color to each category and adds a legend, which `show.legend = FALSE` would suppress if unneeded. At nearly identical populations around `19.5` million, Florida (`669` murders, South) sits noticeably higher than New York (`517` murders, Northeast).
+
+### Exercise 10
+
+Add repelled state labels with `+ geom_text_repel(aes(label = abb))` from **ggrepel**, placing `set.seed(1)` at the top of the chunk so label positions stay identical across renders. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-10
+#| echo: false
+learnr2::question(
+  "Add repelled state labels with + geom_text_repel(aes(label = abb)) from ggrepel, placing set.seed(1) at the top of the chunk so label positions stay identical across renders. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of US gun murders against population in millions colored by region, with non-overlapping two-letter state abbreviations positioned around the points by ggrepel leader lines."
+set.seed(1)
+murders |>
+  ggplot(aes(x = population / 10^6, y = total)) +
+  geom_point(aes(color = region), size = 3) +
+  geom_text_repel(aes(label = abb))
+```
+
+###
+
+The add-on package **ggrepel** provides `geom_text_repel()`, which pushes text labels apart and draws short leader lines where points crowd together so labels do not sit on top of one another. Mid-sized high-murder states such as `"MI"` (`413`), `"GA"` (`376`), `"IL"` (`364`), `"LA"` (`351`), and `"MO"` (`321`) separate cleanly between `4` and `13` million residents.
+
+### Exercise 11
+
+Improve the plot. Add a title, human-readable axis labels with units, a capitalized `"Region"` legend title, a subtitle stating the main takeaway, and a caption naming the source and year. Give the plot a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Add a title, human-readable axis labels with units, a capitalized \"Region\" legend title, a subtitle stating the main takeaway, and a caption naming the source and year. Give the plot a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-11-answer
+#| echo: true
+#| fig-alt: "Minimal-theme scatterplot of 2010 US gun murders against population in millions, colored by region with repelled state abbreviations. Murder totals rise with population up to California at 37.3 million and 1,257 murders, while more than forty smaller jurisdictions crowd below 10 million residents."
+set.seed(1)
+murders |>
+  ggplot(aes(x = population / 10^6, y = total)) +
+  geom_point(aes(color = region), size = 3) +
+  geom_text_repel(aes(label = abb)) +
+  theme_minimal() +
+  labs(
+    title = "US Gun Murders and State Population in 2010",
+    subtitle = "Murder totals climb with population, led by California and Texas,\nwhile over 40 smaller jurisdictions crowd below 10 million residents",
+    x = "Population (millions)",
+    y = "Gun murders",
+    color = "Region",
+    caption = "Source: dslabs package, FBI Uniform Crime Reports, 2010"
+  )
+```
+
+###
+
+`labs()` sets the title, subtitle, axis labels, caption, and the `color = "Region"` legend title in one readable layer. Even with repelled labels and `theme_minimal()`, California (`37.3` million) and Texas (`25.1` million) compress more than 40 jurisdictions into the leftmost quarter of the plot, motivating logarithmic axes next.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Build layered scatterplot of US gun murders
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: grammar-of-graphics-on-us-gun-murders-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Build layered scatterplot of US gun murders In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c4a1e2 (HEAD -> main, origin/main) Build layered scatterplot of US gun murders
+4f8b2d0 Load tidyverse, dslabs, ggrepel, and ggthemes
+1a5c8e4 Initial commit
+```
+
+###
+
+Committing after completing a figure records a clean checkpoint in Git before you start the next section of `analysis.qmd`. Because **ggplot2** layers combine modularly with `+`, every refinement from raw points to publication labels stays transparent in your diff history.
+
+## Scales and geometries across states and heights
+
+Default linear scales work well for many plots, but skewed counts call for logarithmic scales, reference lines, and alternative geometries. This section finishes the chapter's log-scale US gun murders plot — comparing `theme_economist()` with `theme_minimal()` — and then builds barplots, histograms, smooth densities, raster images, and multi-geometry height comparisons on `heights` from **dslabs**.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that summarizes `murders` with total US `murders = sum(total)`, total `population = sum(population)`, the national murder rate per million residents `r` (`murders / population * 10^6`), and `log10_r = log10(r)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that summarizes murders with total US murders = sum(total), total population = sum(population), the national murder rate per million residents r (murders / population * 10^6), and log10_r = log10(r). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-1-answer
+#| echo: true
+as_tibble(murders) |>
+  summarize(
+    murders = sum(total),
+    population = sum(population),
+    r = murders / population * 10^6,
+    log10_r = log10(r)
+  )
+```
+
+###
+
+Across `309,864,228` US residents and `9,403` gun murders in 2010, the national average rate `r` is `30.3` murders per million residents. Because $y = r \cdot x$ becomes $\log_{10}(y) = \log_{10}(r) + \log_{10}(x)$ on base-10 log axes, states matching the US average fall on a line with slope `1` and intercept `log10_r = 1.48`.
+
+### Exercise 2
+
+Replace the code in that chunk so that it saves a plot object `p` on `murders` with `aes(x = population / 10^6, y = total)`, `geom_point(aes(color = region), size = 3)`, and `geom_text(aes(label = abb), nudge_x = 0.075)`, and then renders `p + scale_x_log10() + scale_y_log10()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it saves a plot object p on murders with aes(x = population / 10^6, y = total), geom_point(aes(color = region), size = 3), and geom_text(aes(label = abb), nudge_x = 0.075), and then renders p + scale_x_log10() + scale_y_log10(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-2-answer
+#| echo: true
+#| fig-alt: "Log-log scatterplot of US gun murders against population in millions colored by region, with state abbreviations nudged slightly to the right of each point across an even upward diagonal band."
+p <- murders |>
+  ggplot(aes(x = population / 10^6, y = total)) +
+  geom_point(aes(color = region), size = 3) +
+  geom_text(aes(label = abb), nudge_x = 0.075)
+
+p +
+  scale_x_log10() +
+  scale_y_log10()
+```
+
+###
+
+Updating a saved `ggplot` object `p` makes testing options easy, and `scale_x_log10()` and `scale_y_log10()` provide shorthand for `scale_x_continuous(trans = "log10")` and `scale_y_continuous(trans = "log10")`. Log-10 scales spread all 51 jurisdictions evenly from Wyoming (`0.56` million) and Vermont (`2` murders) up to California (`37.3` million, `1,257` murders), which is why a small `nudge_x = 0.075` replaces `1.5`.
+
+### Exercise 3
+
+Replace the code in that chunk to assemble the chapter's full Economist-styled plot: compute `r`, draw `geom_abline(intercept = log10(r), lty = 2, color = "darkgrey")` before `geom_point(aes(color = region), size = 3)` and `geom_text_repel(aes(label = abb))` (with `set.seed(1)`), add `scale_x_log10()`, `scale_y_log10()`, `scale_color_discrete(name = "Region")`, title and axis labels via `labs()`, and `theme_economist()` from **ggthemes**. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk to assemble the chapter's full Economist-styled plot: compute r, draw geom_abline(intercept = log10(r), lty = 2, color = \"darkgrey\") before geom_point(aes(color = region), size = 3) and geom_text_repel(aes(label = abb)) (with set.seed(1)), add scale_x_log10(), scale_y_log10(), scale_color_discrete(name = \"Region\"), title and axis labels via labs(), and theme_economist() from ggthemes. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-3-answer
+#| echo: true
+#| fig-alt: "Economist-themed log-log scatterplot of 2010 US gun murders against population in millions with repelled state abbreviations, region colors, and a dashed grey diagonal line marking the US average murder rate. Most Southern states sit above the dashed average line."
+set.seed(1)
+r <- murders |>
+  summarize(rate = sum(total) / sum(population) * 10^6) |>
+  pull(rate)
+
+murders |>
+  ggplot(aes(x = population / 10^6, y = total)) +
+  geom_abline(intercept = log10(r), lty = 2, color = "darkgrey") +
+  geom_point(aes(color = region), size = 3) +
+  geom_text_repel(aes(label = abb)) +
+  scale_x_log10() +
+  scale_y_log10() +
+  scale_color_discrete(name = "Region") +
+  labs(
+    title = "US Gun Murders in 2010",
+    x = "Populations in millions (log scale)",
+    y = "Total number of murders (log scale)"
+  ) +
+  theme_economist()
+```
+
+###
+
+`geom_abline()` defaults to `slope = 1` and `intercept = 0`, so passing `intercept = log10(r)` draws the national average rate line underneath the points while `scale_color_discrete(name = "Region")` renames the color legend and `theme_economist()` applies *The Economist*'s blue-grey styling. Twelve of the 17 Southern jurisdictions sit above that dashed `30.3`-per-million line — led by `"DC"` (`165` per million) and `"LA"` (`77.4` per million) — compared with just 1 of 9 in the Northeast (`"PA"` at `36.0`).
+
+### Exercise 4
+
+Compare `theme_economist()` with `theme_minimal()` on that same log-scale plot: replace `theme_economist()` with `theme_minimal()`, format the y-axis ticks with `scales::label_comma()` from **[scales](https://scales.r-lib.org/)**, and add a takeaway subtitle and source caption in `labs()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-4
+#| echo: false
+learnr2::question(
+  "Compare theme_economist() with theme_minimal() on that same log-scale plot: replace theme_economist() with theme_minimal(), format the y-axis ticks with scales::label_comma() from scales, and add a takeaway subtitle and source caption in labs(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-4-answer
+#| echo: true
+#| fig-alt: "Minimal-theme log-log scatterplot of 2010 US gun murders against population in millions with comma-formatted y-axis ticks, repelled state labels, region colors, and a dashed grey national average rate line. Twelve of 17 Southern jurisdictions sit above the dashed line."
+set.seed(1)
+r <- murders |>
+  summarize(rate = sum(total) / sum(population) * 10^6) |>
+  pull(rate)
+
+murders |>
+  ggplot(aes(x = population / 10^6, y = total)) +
+  geom_abline(intercept = log10(r), lty = 2, color = "darkgrey") +
+  geom_point(aes(color = region), size = 3) +
+  geom_text_repel(aes(label = abb)) +
+  scale_x_log10() +
+  scale_y_log10(labels = scales::label_comma()) +
+  scale_color_discrete(name = "Region") +
+  theme_minimal() +
+  labs(
+    title = "US Gun Murders and State Population in 2010",
+    subtitle = "Twelve of 17 Southern jurisdictions exceed the national average rate\nof 30.3 gun murders per million residents (dashed line)",
+    x = "Population in millions (log scale)",
+    y = "Gun murders (log scale)",
+    caption = "Source: dslabs package, FBI Uniform Crime Reports, 2010"
+  )
+```
+
+###
+
+Whereas magazine themes from **ggthemes** like `theme_economist()` tint the entire background, `theme_minimal()` clears away non-data ink so the four region colors and the dashed rate line stand out sharply. Passing `labels = scales::label_comma()` from **scales** formats `1000` as `1,000` on the logarithmic y-axis.
+
+### Exercise 5
+
+Move to the chapter's distribution geometries: replace the code in that chunk so that it counts jurisdictions per `region` in `murders`, computes `proportion = n / sum(n)`, and plots `proportion` against `region` with `geom_col()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-5
+#| echo: false
+learnr2::question(
+  "Move to the chapter's distribution geometries: replace the code in that chunk so that it counts jurisdictions per region in murders, computes proportion = n / sum(n), and plots proportion against region with geom_col(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-5-answer
+#| echo: true
+#| fig-alt: "Bar chart of the proportion of US jurisdictions in each Census region. South is tallest at one third (0.333), followed by West (0.255), North Central (0.235), and Northeast (0.176)."
+murders |>
+  count(region) |>
+  mutate(proportion = n / sum(n)) |>
+  ggplot(aes(x = region, y = proportion)) +
+  geom_col()
+```
+
+###
+
+`geom_bar()` counts observations per category directly from raw rows, whereas `geom_col()` draws bars whose heights come from precomputed summary numbers like `proportion`. One third of the 51 jurisdictions (`0.333`, or `17` rows including the District of Columbia) sit in the South, compared with `0.255` in the West, `0.235` in North Central, and `0.176` in the Northeast.
+
+### Exercise 6
+
+Switch to `heights` from **dslabs** to inspect self-reported student heights before plotting their distributions: replace the code in that chunk so that it summarizes `heights` by `sex`, computing `n = n()`, `median = median(height)`, `mean = mean(height)`, and `sd = sd(height)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-6
+#| echo: false
+learnr2::question(
+  "Switch to heights from dslabs to inspect self-reported student heights before plotting their distributions: replace the code in that chunk so that it summarizes heights by sex, computing n = n(), median = median(height), mean = mean(height), and sd = sd(height). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-6-answer
+#| echo: true
+as_tibble(heights) |>
+  summarize(
+    n = n(),
+    median = median(height),
+    mean = mean(height),
+    sd = sd(height),
+    .by = sex
+  )
+```
+
+###
+
+`heights` records `1,050` self-reported student heights in inches, with more than three times as many men (`812`) as women (`238`). Male students have a median height of `69` inches (mean `69.3`, SD `3.61`), roughly 4 inches above the female median of `65.0` inches (mean `64.9`, SD `3.76`).
+
+### Exercise 7
+
+Replace the code in that chunk so that it filters `heights` to `sex == "Female"` and plots a 1-inch histogram of `height` using `geom_histogram(binwidth = 1, fill = "blue", color = "black")`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it filters heights to sex == \"Female\" and plots a 1-inch histogram of height using geom_histogram(binwidth = 1, fill = \"blue\", color = \"black\"). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-7-answer
+#| echo: true
+#| fig-alt: "Histogram of self-reported heights in inches for 238 female students using 1-inch blue bars outlined in black. Counts peak at 64 inches with 37 students and 65 inches with 30 students, with sparse outlier bars reaching down to 51 inches and up to 79 inches."
+heights |>
+  filter(sex == "Female") |>
+  ggplot(aes(x = height)) +
+  geom_histogram(binwidth = 1, fill = "blue", color = "black")
+```
+
+###
+
+`geom_histogram()` requires only an `x` aesthetic and defaults to `30` bins with a message unless you choose a natural width such as `binwidth = 1` inch, while `fill = "blue"` and `color = "black"` color the bar interiors and outlines. Among the `238` women, counts peak at `64` inches (`37` students) and `65` inches (`30` students), with sparse tail values down at `51` inches and up at `79` inches.
+
+### Exercise 8
+
+Replace the code in that chunk so that it compares smooth density curves of `height` for both sexes in `heights` using `ggplot(aes(x = height, fill = sex))` and `geom_density(alpha = 0.2)`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it compares smooth density curves of height for both sexes in heights using ggplot(aes(x = height, fill = sex)) and geom_density(alpha = 0.2). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-8-answer
+#| echo: true
+#| fig-alt: "Overlaid smooth density curves of student height in inches filled in translucent red for Female and teal for Male. The female curve peaks near 65 inches and the male curve peaks near 69 inches, with substantial overlap between 60 and 72 inches visible through alpha blending."
+heights |>
+  ggplot(aes(x = height, fill = sex)) +
+  geom_density(alpha = 0.2)
+```
+
+###
+
+Mapping `fill = sex` inside `aes()` tells `geom_density()` to estimate a separate smooth curve for each group (whose bandwidth `adjust` can widen or narrow), whereas an opaque fill would let the second curve cover the first. Setting `alpha = 0.2` adds alpha-blending transparency so the overlap region between `60` and `72` inches remains visible under both curves.
+
+### Exercise 9
+
+Test **ggplot2**'s image geometry from the chapter: replace the code in that chunk so that it builds a 12-by-10 grid with `expand.grid(x = 1:12, y = 1:10) |> mutate(z = 1:120)` and plots it using `geom_raster()` and `scale_fill_gradientn(colors = terrain.colors(10, 1))`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-9
+#| echo: false
+learnr2::question(
+  "Test ggplot2's image geometry from the chapter: replace the code in that chunk so that it builds a 12-by-10 grid with expand.grid(x = 1:12, y = 1:10) |> mutate(z = 1:120) and plots it using geom_raster() and scale_fill_gradientn(colors = terrain.colors(10, 1)). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-9-answer
+#| echo: true
+#| fig-alt: "Twelve-by-ten tiled raster heatmap of z values from 1 at the bottom-left corner to 120 at the top-right corner, colored smoothly from green at the bottom through yellow and tan to off-white at the top."
+expand.grid(x = 1:12, y = 1:10) |>
+  mutate(z = 1:120) |>
+  ggplot(aes(x = x, y = y, fill = z)) +
+  geom_raster() +
+  scale_fill_gradientn(colors = terrain.colors(10, 1))
+```
+
+###
+
+`expand.grid(x = 1:12, y = 1:10) |> mutate(z = 1:120)` converts `matrix(1:120, 12, 10)` into a tidy 120-row table of `x`, `y`, and `z` values that `geom_raster()` and `geom_tile()` can plot. Adding `scale_fill_gradientn(colors = terrain.colors(10, 1))` replaces the default blue gradient with terrain shades climbing from green (`z = 1`) at `y = 1` to pale grey (`z = 120`) at `y = 10`.
+
+### Exercise 10
+
+Return to `heights` to combine two geometries in a single comparison plot: replace the code in that chunk so that it draws `geom_boxplot(outlier.shape = NA)` overlaid with `geom_jitter(width = 0.15, alpha = 0.25)` (with `set.seed(1)`) for `height` against `sex`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-10
+#| echo: false
+learnr2::question(
+  "Return to heights to combine two geometries in a single comparison plot: replace the code in that chunk so that it draws geom_boxplot(outlier.shape = NA) overlaid with geom_jitter(width = 0.15, alpha = 0.25) (with set.seed(1)) for height against sex. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-10-answer
+#| echo: true
+#| fig-alt: "Boxplots overlaid with translucent jittered points comparing student height in inches for Female and Male groups. Male points form a much thicker cloud centered at 69 inches than Female points centered at 65 inches, with clear horizontal stripes at whole-inch values."
+set.seed(1)
+heights |>
+  ggplot(aes(x = sex, y = height)) +
+  geom_boxplot(outlier.shape = NA) +
+  geom_jitter(width = 0.15, alpha = 0.25)
+```
+
+###
+
+`geom_boxplot()` summarizes each group's quartiles (`63` to `67` inches for women versus `67` to `72` inches for men), while `outlier.shape = NA` prevents extreme observations from being plotted twice when `geom_jitter()` overlays individual students. Combining the two geometries reveals both the `812`-to-`238` sample-size imbalance and horizontal bands where students rounded their heights to whole inches.
+
+### Exercise 11
+
+Improve the plot. Color both geometries by `sex` with `show.legend = FALSE`, format the y-axis ticks in inches using `scales::label_number(suffix = " in")`, and add a title, human-readable axis labels, a subtitle stating the main takeaway and sample size, and a source caption. Give the plot a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Color both geometries by sex with show.legend = FALSE, format the y-axis ticks in inches using scales::label_number(suffix = \" in\"), and add a title, human-readable axis labels, a subtitle stating the main takeaway and sample size, and a source caption. Give the plot a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: scales-and-geometries-across-states-and-heights-11-answer
+#| echo: true
+#| fig-alt: "Minimal-theme boxplot and jittered-point chart of self-reported student heights by sex, colored by group with inch-labeled y-axis ticks from 50 in to 80 in. Male students center at a median of 69 inches versus 65.0 inches for female students and form a much denser point cloud (812 men vs. 238 women)."
+set.seed(1)
+heights |>
+  ggplot(aes(x = sex, y = height, color = sex)) +
+  geom_boxplot(outlier.shape = NA, width = 0.45, show.legend = FALSE) +
+  geom_jitter(width = 0.15, alpha = 0.25, size = 1.3, show.legend = FALSE) +
+  scale_y_continuous(labels = scales::label_number(suffix = " in")) +
+  theme_minimal() +
+  labs(
+    title = "Self-Reported Student Heights by Sex",
+    subtitle = "Median height is 69 inches for men versus 65.0 inches for women,\nand male respondents outnumber women more than three to one (n = 1,050)",
+    x = "Self-reported sex",
+    y = "Height",
+    caption = "Source: dslabs package, self-reported student heights (238 women, 812 men)"
+  )
+```
+
+###
+
+Appending `" in"` directly to the tick marks with `scales::label_number(suffix = " in")` lets the y-axis label stay `"Height"` without repeating the unit. Setting `show.legend = FALSE` on both layers removes a redundant color legend because `"Female"` and `"Male"` already label the x-axis.
+
+## Summary
+
+This tutorial covered [Chapter 8: ggplot2](https://rafalab.dfci.harvard.edu/dsbook-part-1/dataviz/ggplot2.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how **ggplot2** builds graphs layer by layer from data, aesthetic mappings, and geometries on US gun murders from **dslabs**, and how logarithmic scales, reference lines, themes, and distribution geometries reveal patterns across states and student heights.
+
+For a quick visual reference to geometries, scales, and themes, download Posit's [Data Visualization with ggplot2 Cheat Sheet](https://rstudio.github.io/cheatsheets/data-visualization.pdf). For a book-length treatment of the grammar of graphics in R, read [*ggplot2: Elegant Graphics for Data Analysis*](https://ggplot2-book.org/) (3rd edition) by Hadley Wickham, Danielle Navarro, and Thomas Lin Pedersen.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/ggplot2/blob/main/analysis.qmd
+```
+
+###
+
+Because **ggplot2** chooses sensible defaults while letting every component be overridden through layers, readable pipelines can produce complex graphics from scratch. Keeping the **ggplot2** cheat sheet handy saves you from memorizing every geometry, scale, and argument name.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/ggplot2/
+```
+
+###
+
+Once you can map tidy columns onto positions, colors, log scales, and multiple geometries, the next step is deciding *which* visual encoding serves the reader best. The following chapters apply data visualization principles to compare chart designs and explore global health and election datasets in practice.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "ggplot2")
+```

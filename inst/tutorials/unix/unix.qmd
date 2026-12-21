@@ -1,0 +1,1083 @@
+---
+title: "Organizing with Unix"
+subtitle: "Navigating the filesystem to audit the ten raw files in dslabs, and automating a multi-file pipeline for regional US gun murder rates."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 18
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(dslabs)
+library(scales)
+library(ggrepel)
+knitr::opts_chunk$set(out.width = "90%")
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 18: Organizing with Unix](https://rafalab.dfci.harvard.edu/dsbook-part-1/productivity/unix.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how to navigate and organize project directories in the Unix shell using paths, flags, pipes, and wildcards, and how to audit and batch-process files from R and the command line.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `unix`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Organizing with Unix"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named unix. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Organizing with Unix\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Unix is the operating system of choice in data science because its commands and way of thinking let you organize files without using the mouse. Before starting a project, pick a consistent, machine-friendly naming convention such as lowercase `analysis.qmd` and `.gitignore` so every filename indicates its contents and has an extension matching its format.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, **[scales](https://scales.r-lib.org/)**, and **[ggrepel](https://ggrepel.slowkow.com/)**, with `#| message: false` so the startup messages stay out of the rendered page. Install any package that you do not have. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, scales, and ggrepel, with #| message: false so the startup messages stay out of the rendered page. Install any package that you do not have. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(scales)
+library(ggrepel)
+```
+
+###
+
+Instead of clicking, dragging, and dropping to organize files and folders, we type Unix commands at the *command line* in the bash Terminal just as we type R expressions in the R Terminal. You cannot use the mouse to move the cursor along the command line, so navigate with the keyboard and press the up arrow to recall previous commands.
+
+## Navigating the filesystem and auditing files
+
+All the files, folders, and programs on your computer make up *the filesystem*, organized as nested *directories* and *subdirectories* descending from the *root* directory `/`. This topic practices core Unix directory and file commands in the bash Terminal, then mirrors them in R to audit the ten raw files shipped with **dslabs** and uncover why a 3-line CSV file takes more bytes than a 265-line CSV file.
+
+### Exercise 1
+
+Each terminal session has a current location called the *working directory*. In the bash Terminal, run `echo "hello world"` and then `pwd` to print a string and check the full path of your working directory:
+
+```bash
+echo "hello world"
+pwd
+```
+
+CP/CR.
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-1
+#| echo: false
+learnr2::question(
+  "Each terminal session has a current location called the working directory. In the bash Terminal, run echo \"hello world\" and then pwd to print a string and check the full path of your working directory. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+hello world
+/Users/your-name/projects/unix
+```
+
+###
+
+The command `echo` prints text to the terminal much like `cat()` in R, and `pwd` stands for *print working directory*. The string returned by `pwd` is the *full path* spelling out how to reach your working directory from the root directory `/`, with forward slashes separating nested directories.
+
+### Exercise 2
+
+In a point-and-click window you see icons, whereas in the bash Terminal you list directory contents with `ls`. Run `ls -la` in the bash Terminal to list all files in your `unix` repo in long format, including hidden files:
+
+```bash
+ls -la
+```
+
+CP/CR.
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-2
+#| echo: false
+learnr2::question(
+  "In a point-and-click window you see icons, whereas in the bash Terminal you list directory contents with ls. Run ls -la in the bash Terminal to list all files in your unix repo in long format, including hidden files. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+total 24
+drwxr-xr-x  6 your-name  staff   192 Dec 21 10:00 .
+drwxr-xr-x  8 your-name  staff   256 Dec 21 09:55 ..
+drwxr-xr-x 12 your-name  staff   384 Dec 21 10:00 .git
+-rw-r--r--  1 your-name  staff    15 Dec 21 10:00 .gitignore
+-rw-r--r--  1 your-name  staff  6842 Dec 21 10:02 analysis.html
+-rw-r--r--  1 your-name  staff   148 Dec 21 10:02 analysis.qmd
+drwxr-xr-x  3 your-name  staff    96 Dec 21 10:02 analysis_files
+```
+
+###
+
+In Unix, all files and directories starting with a `.` are hidden so applications can store `.git` and `.gitignore` without getting in the way of your work, and combining `-a` (all) with `-l` (long) reveals them alongside sizes and timestamps. At the start of each line, a string like `-rw-r--r--` or `drwxr-xr-x` marks regular files with `-` and directories with `d`, followed by read, write, and execute permissions.
+
+### Exercise 3
+
+We create directories with `mkdir`, remove empty directories with `rmdir`, and change directories with `cd`. In the bash Terminal, run the following commands to create two directories, remove one, step into `staging`, check your location, and return to the parent directory:
+
+```bash
+mkdir staging junk
+rmdir junk
+cd staging
+pwd
+cd ..
+ls
+```
+
+CP/CR.
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-3
+#| echo: false
+learnr2::question(
+  "We create directories with mkdir, remove empty directories with rmdir, and change directories with cd. In the bash Terminal, run mkdir staging junk, rmdir junk, cd staging, pwd, cd .., and ls. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+/Users/your-name/projects/unix/staging
+analysis.html  analysis.qmd  analysis_files  staging
+```
+
+###
+
+When `mkdir` and `rmdir` succeed nothing is printed because in Unix no news is good news, and `rmdir` removes a directory only as long as it is empty. Paths that do not start with `/` or your home-directory nickname `~` are *relative paths* resolved from the working directory `.`, while `..` moves up to the parent directory and `cd -` jumps back to whichever directory you just left.
+
+### Exercise 4
+
+In Unix, `cp` copies files, `mv` moves or renames them, and `rm` deletes them. In the bash Terminal, copy `.gitignore` into `staging`, rename the copy with `mv`, list `staging`, and then delete both the scratch file and the empty `staging` directory:
+
+```bash
+cp .gitignore staging/ignore-copy.txt
+mv staging/ignore-copy.txt staging/ignore.txt
+ls staging
+rm staging/ignore.txt
+rmdir staging
+```
+
+CP/CR.
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-4
+#| echo: false
+learnr2::question(
+  "In Unix, cp copies files, mv moves or renames them, and rm deletes them. In the bash Terminal, copy .gitignore into staging, rename the copy with mv, list staging, and then delete both the scratch file and the empty staging directory. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+ignore.txt
+```
+
+###
+
+`cp` leaves the original `.gitignore` untouched, whereas `mv` moves or renames a file and will overwrite an existing target without asking if you are sure. Unlike dragging a file to the trash, `rm` is permanent, so always verify the path before pressing Enter.
+
+### Exercise 5
+
+We can also perform file inspection and management directly in R using the base functions documented on `?files`. Start a new chunk in `analysis.qmd` that finds the full path to the `extdata` directory inside **dslabs** with `system.file("extdata", package = "dslabs")` and passes it to `list.files()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-5
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that finds the full path to the extdata directory inside dslabs with system.file(\"extdata\", package = \"dslabs\") and passes it to list.files(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-5-answer
+#| echo: true
+list.files(system.file("extdata", package = "dslabs"))
+```
+
+###
+
+`system.file()` builds the machine-specific full path to an installed package's files, and `list.files()` lists directory contents in alphabetical order just like `ls` in Unix. **dslabs** ships 10 raw example files in `extdata` spanning `.csv`, `.pdf`, `.txt`, and `.xls` formats.
+
+### Exercise 6
+
+Replace the code in that chunk so that it stores the full paths with `list.files(..., full.names = TRUE)` in `ext_files`, builds a tibble named `file_audit` with `file = basename(ext_files)`, `ext = tools::file_ext(ext_files)`, and `bytes = as.integer(file.info(ext_files)$size)`, arranges `file_audit` from largest to smallest `bytes`, and prints `file_audit`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it stores the full paths with list.files(..., full.names = TRUE) in ext_files, builds a tibble named file_audit with file = basename(ext_files), ext = tools::file_ext(ext_files), and bytes = as.integer(file.info(ext_files)$size), arranges file_audit from largest to smallest bytes, and prints file_audit. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-6-answer
+#| echo: true
+ext_files <- list.files(
+  system.file("extdata", package = "dslabs"),
+  full.names = TRUE
+)
+
+file_audit <- tibble(
+  file = basename(ext_files),
+  ext = tools::file_ext(ext_files),
+  bytes = as.integer(file.info(ext_files)$size)
+) |>
+  arrange(desc(bytes))
+
+file_audit
+```
+
+###
+
+One of the five Smithsonian precepts of file naming is keeping a file extension that matches the true file format without renaming extensions by hand. Across these 10 files, `RD-Mortality-Report_2015-18-180531.pdf` alone occupies 727,546 bytes, more than twenty times the size of `2010_bigfive_regents.xls` (33,280 bytes) or the largest CSV, `olive.csv` (28,995 bytes).
+
+### Exercise 7
+
+Add a new chunk that summarizes `file_audit` by `ext` to compute `files = n()`, `total_bytes = sum(bytes)`, and `pct_bytes = round(100 * sum(bytes) / sum(file_audit$bytes), 1)`, arranges from largest to smallest `total_bytes`, and formats the table with `knitr::kable(digits = 1)` from **[knitr](https://yihui.org/knitr/)**. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-7
+#| echo: false
+learnr2::question(
+  "Add a new chunk that summarizes file_audit by ext to compute files = n(), total_bytes = sum(bytes), and pct_bytes = round(100 * sum(bytes) / sum(file_audit$bytes), 1), arranges from largest to smallest total_bytes, and formats the table with knitr::kable(digits = 1). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-7-answer
+#| echo: true
+file_audit |>
+  summarize(
+    files = n(),
+    total_bytes = sum(bytes),
+    pct_bytes = round(100 * sum(bytes) / sum(file_audit$bytes), 1),
+    .by = ext
+  ) |>
+  arrange(desc(total_bytes)) |>
+  knitr::kable(digits = 1)
+```
+
+###
+
+Out of 808,791 total bytes in `extdata`, the single PDF report accounts for 90.0% of the storage and the `.xls` spreadsheet accounts for 4.1%, while the seven `.csv` files (45,776 bytes, 5.7%) and one `.txt` file (2,189 bytes, 0.3%) make up just 6.0% together. In Unix, you can inspect plain-text `.csv` and `.txt` files directly in the terminal with `less` (pressing `q` to exit), whereas binary `.pdf` and `.xls` files cannot be read as plain text.
+
+### Exercise 8
+
+In Unix, the pipe `|` sends the output of one command into the next, and the wildcard `*` matches any combination of characters. In the bash Terminal, jump into **dslabs**'s `extdata` folder inside a parentheses subshell so your current terminal stays put, count the lines of every `.csv` file with `wc -l *.csv`, and pipe the result to `sort -n`:
+
+```bash
+(cd "$(Rscript -e 'cat(system.file("extdata", package = "dslabs"))')" && wc -l *.csv | sort -n)
+```
+
+CP/CR.
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-8
+#| echo: false
+learnr2::question(
+  "In the bash Terminal, jump into dslabs's extdata folder inside a parentheses subshell, count the lines of every .csv file with wc -l *.csv, and pipe the result to sort -n. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+      3 fertility-two-countries-example.csv
+      3 life-expectancy-and-fertility-two-countries-example.csv
+      8 calificaciones.csv
+     52 murders.csv
+    241 ssa-death-probability.csv
+    265 carbon_emissions.csv
+    573 olive.csv
+   1145 total
+```
+
+###
+
+The Unix pipe `|` passes the line counts from `wc -l *.csv` directly into `sort -n`, working just like R's native pipe `|>`. Look closely at the numbers: `life-expectancy-and-fertility-two-countries-example.csv` is 3,434 bytes—larger than 265-line `carbon_emissions.csv` (2,400 bytes)—yet `wc -l` shows that it has only 3 lines.
+
+### Exercise 9
+
+Why does a 3-line CSV file take more disk space than a 265-line CSV file? Replace the summary chunk in `analysis.qmd` with code that builds `text_audit` from `ext_files`, keeping only plain-text files (`ext %in% c("csv", "txt")`) and computing `lines` with **[purrr](https://purrr.tidyverse.org/)**'s `map_int(path, \(f) length(readLines(f, warn = FALSE)))`, `bytes_per_line = as.integer(round(bytes / lines))`, and `layout = if_else(lines <= 5, "Wide (3 lines)", "Tabular (8+ lines)")`. Select `file`, `ext`, `bytes`, `lines`, `bytes_per_line`, and `layout`, arrange descending by `bytes_per_line`, and print `text_audit`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-9
+#| echo: false
+learnr2::question(
+  "Replace the summary chunk in analysis.qmd with code that builds text_audit from ext_files, keeping only plain-text files (ext %in% c(\"csv\", \"txt\")) and computing lines, bytes_per_line = as.integer(round(bytes / lines)), and layout = if_else(lines <= 5, \"Wide (3 lines)\", \"Tabular (8+ lines)\"). Select file, ext, bytes, lines, bytes_per_line, and layout, arrange descending by bytes_per_line, and print text_audit. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-9-answer
+#| echo: true
+text_audit <- tibble(
+  path = ext_files,
+  file = basename(ext_files),
+  ext = tools::file_ext(ext_files),
+  bytes = as.integer(file.info(ext_files)$size)
+) |>
+  filter(ext %in% c("csv", "txt")) |>
+  mutate(
+    lines = map_int(path, \(f) length(readLines(f, warn = FALSE))),
+    bytes_per_line = as.integer(round(bytes / lines)),
+    layout = if_else(lines <= 5, "Wide (3 lines)", "Tabular (8+ lines)")
+  ) |>
+  select(file, ext, bytes, lines, bytes_per_line, layout) |>
+  arrange(desc(bytes_per_line))
+
+text_audit
+```
+
+###
+
+`bytes_per_line` explains the anomaly immediately: `life-expectancy-and-fertility-two-countries-example.csv` averages 1,145 bytes per line and `fertility-two-countries-example.csv` averages 326 bytes per line because both store decades of yearly measurements side by side across a single header and two country rows. By contrast, the six long or tabular text files average between 9 bytes per line (`carbon_emissions.csv`) and 57 bytes per line (`calificaciones.csv`).
+
+### Exercise 10
+
+Start a new chunk in `analysis.qmd` that plots `lines` (`y`) against `bytes` (`x`) for the eight files in `text_audit`, coloring the points by `layout` with **[ggplot2](https://ggplot2.tidyverse.org/)**. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-10
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that plots lines (y) against bytes (x) for the eight files in text_audit, coloring the points by layout with ggplot2. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of number of lines against file size in bytes on linear axes for eight plain-text files in dslabs, colored by file layout. olive.csv sits far in the upper right near 29,000 bytes and 573 lines, squeezing six smaller files under 3,500 bytes into the left margin."
+text_audit |>
+  ggplot(aes(x = bytes, y = lines, color = layout)) +
+  geom_point(size = 3)
+```
+
+###
+
+On raw linear axes, `olive.csv` at 28,995 bytes and 573 lines dominates the plot while the six files below 3,500 bytes pile against the left edge. Because both file sizes and line counts span roughly two orders of magnitude, logarithmic axes and direct labels will make every file legible.
+
+### Exercise 11
+
+Update that plot chunk so that it sets `set.seed(1)`, puts both axes on base-10 logarithmic scales with `scale_x_log10()` and `scale_y_log10()`, and labels each point using `geom_text_repel(aes(label = file), size = 3, show.legend = FALSE)` from **ggrepel**. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-11
+#| echo: false
+learnr2::question(
+  "Update that plot chunk so that it sets set.seed(1), puts both axes on base-10 logarithmic scales with scale_x_log10() and scale_y_log10(), and labels each point using geom_text_repel(aes(label = file), size = 3, show.legend = FALSE). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-11-answer
+#| echo: true
+#| fig-alt: "Log-log scatterplot of line count against file size in bytes for the eight plain-text files in dslabs, with repelled filename labels. Six tabular files climb diagonally from calificaciones.csv at 455 bytes and 8 lines to olive.csv at 28,995 bytes and 573 lines, while the two wide-format CSV files sit flat at 3 lines near the bottom."
+set.seed(1)
+text_audit |>
+  ggplot(aes(x = bytes, y = lines, color = layout)) +
+  geom_point(size = 3) +
+  geom_text_repel(aes(label = file), size = 3, show.legend = FALSE) +
+  scale_x_log10() +
+  scale_y_log10()
+```
+
+###
+
+On log-log scales, the six tabular files rise along a tight diagonal from 8-line `calificaciones.csv` (455 bytes) to 573-line `olive.csv` (28,995 bytes) because each extra row adds roughly a constant number of bytes. The two wide-format CSVs break off from that diagonal, sitting flat at `lines = 3` despite spanning nearly 1,000 to 3,434 bytes.
+
+### Exercise 12
+
+Improve the plot. Format the x-axis with `label_comma(suffix = " B")` and the y-axis with `label_comma()` from **scales**, trim `"-example"` from the point labels with `str_remove(file, "-example")` so the long filenames fit cleanly, add a Title Case title, a takeaway subtitle, clear axis and legend labels, and a source caption, and apply `theme_minimal()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Format the x-axis with label_comma(suffix = \" B\") and the y-axis with label_comma() from scales, trim \"-example\" from the point labels with str_remove(file, \"-example\"), add a Title Case title, a takeaway subtitle, clear axis and legend labels, and a source caption, and apply theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-12-answer
+#| echo: true
+#| fig-alt: "Polished log-log scatterplot of line count versus file size in bytes for the eight plain-text files in dslabs. Six tabular files scale upward from 8 lines (455 B) to 573 lines (28,995 B), whereas two wide-format CSV files sit apart at 3 lines with 977 B and 3,434 B."
+set.seed(1)
+text_audit |>
+  mutate(short_name = str_remove(file, "-example")) |>
+  ggplot(aes(x = bytes, y = lines, color = layout)) +
+  geom_point(size = 3) +
+  geom_text_repel(aes(label = short_name), size = 3, show.legend = FALSE) +
+  scale_x_log10(labels = label_comma(suffix = " B")) +
+  scale_y_log10(labels = label_comma()) +
+  theme_minimal() +
+  labs(
+    title = "Line Count and File Size Across Plain-Text Files in dslabs",
+    subtitle = "Tabular files grow in lines as byte size grows,\nwhile two wide-format CSVs pack decades of columns into just 3 lines",
+    x = "File size (log scale)",
+    y = "Number of lines (log scale)",
+    color = "File layout",
+    caption = "Source: dslabs package (raw plain-text files in extdata)"
+  )
+```
+
+###
+
+Checking byte sizes alongside line counts before reading unfamiliar files catches wide-format spreadsheets immediately, before an import step creates hundreds of year-named columns. Pairing Unix shell habits with R's `file.info()` and `readLines()` records that file audit reproducibly in `analysis.qmd`.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Audit dslabs raw text files
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: navigating-the-filesystem-and-auditing-files-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Audit dslabs raw text files In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9b4d2e1 (HEAD -> main, origin/main) Audit dslabs raw text files
+4a18c0f Create analysis.qmd
+1e07b3a Initial commit
+```
+
+###
+
+Each commit updates the hidden `.git` directory that `ls -la` revealed at the start of this topic, giving your project a recoverable history. Next we turn to advanced Unix flags, environment variables, command-line scripts, and multi-file pipelines.
+
+## Advanced Unix and multi-file pipelines
+
+Chapter 18's project case study sets up a US gun murders project with dedicated subdirectories for raw inputs and saved R objects, then introduces command-line flags, `--help`, pipes, wildcards, environment variables, executables, and R file manipulation. This topic practices those advanced Unix tools in the bash Terminal—catching a classic `grep` trap on `murders.csv`—and then automates a multi-file regional pipeline in R.
+
+### Exercise 1
+
+Unix uses extreme abbreviations for commands and flags, and makes up for it with built-in manual pages (`man ls`) or `--help`. In the bash Terminal, pipe `ls --help` into `head -n 12` so you can read the top of the help text without scrolling:
+
+```bash
+ls --help | head -n 12
+```
+
+CP/CR.
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-1
+#| echo: false
+learnr2::question(
+  "In the bash Terminal, pipe ls --help into head -n 12 so you can read the top of the help text without scrolling. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Usage: ls [OPTION]... [FILE]...
+List information about the FILEs (the current directory by default).
+Sort entries alphabetically if none of -cftuvSUX nor --sort is specified.
+
+Mandatory arguments to long options are mandatory for short options too.
+  -a, --all                  do not ignore entries starting with .
+  -A, --almost-all           do not list implied . and ..
+      --author               with -l, print the author of each file
+  -b, --escape               print C-style escapes for nongraphic characters
+```
+
+###
+
+Arguments usually start with one dash `-` for single-letter flags (which combine cleanly, such as `ls -lart` to show all files in reverse chronological order) or two dashes `--` for full words like `--help`. Piping `--help` or `man` output into `less` or `head` lets you inspect unfamiliar flags right at the command line.
+
+### Exercise 2
+
+Unix stores command-line settings in *environment variables* prefixed with `$`, and uses `$PATH` to locate *executables* when you type a command. In the bash Terminal, inspect your home directory, active shell, and the `Rscript` executable path:
+
+```bash
+echo $HOME
+echo $SHELL
+which Rscript
+```
+
+CP/CR.
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-2
+#| echo: false
+learnr2::question(
+  "In the bash Terminal, inspect your home directory, active shell, and the Rscript executable path by running echo $HOME, echo $SHELL, and which Rscript. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+/Users/your-name
+/bin/bash
+/usr/local/bin/Rscript
+```
+
+###
+
+`$HOME` holds the full path of your home directory and `$SHELL` identifies your Unix shell, most commonly `bash` (configured at startup by hidden files such as `.bashrc` or `.bash_profile`, while `env` prints every variable at once). In Unix all programs—including `ls`, `git`, and `Rscript`—are executable files, and `which` shows which directory along `$PATH` supplies the command, whereas an executable in the current directory not on `$PATH` must be run as `./my-script`.
+
+### Exercise 3
+
+Among the essential Unix utilities listed at the end of the chapter is `grep`, which searches a file for lines matching a pattern. In the bash Terminal, compare how many lines in `murders.csv` match `"South"` versus `",South,"` by piping `grep` to `wc -l`:
+
+```bash
+grep "South" "$(Rscript -e 'cat(system.file("extdata", "murders.csv", package = "dslabs"))')" | wc -l
+grep ",South," "$(Rscript -e 'cat(system.file("extdata", "murders.csv", package = "dslabs"))')" | wc -l
+```
+
+CP/CR.
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-3
+#| echo: false
+learnr2::question(
+  "In the bash Terminal, compare how many lines in murders.csv match \"South\" versus \",South,\" by piping grep to wc -l. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+18
+17
+```
+
+###
+
+Unbounded `grep "South"` returns 18 lines instead of the South region's 17 jurisdictions because `grep` scans raw text across the entire line and matches `"South Dakota,SD,North Central,814180,8"` on its state name. Wrapping the region in commas with `grep ",South,"` narrows the match to the 17 Southern rows, illustrating why column-aware parsers beat raw substring searches on CSV tables.
+
+### Exercise 4
+
+You can run column-aware R code straight from the Unix shell with `Rscript`, without opening an interactive session. In the bash Terminal, tabulate the `region` column of `murders.csv` with `Rscript`:
+
+```bash
+Rscript -e 'm <- read.csv(system.file("extdata", "murders.csv", package = "dslabs")); print(table(m$region))'
+```
+
+CP/CR.
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-4
+#| echo: false
+learnr2::question(
+  "In the bash Terminal, tabulate the region column of murders.csv with Rscript. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+
+North Central     Northeast         South          West 
+           12             9            17            13 
+```
+
+###
+
+`Rscript` parses `murders.csv` by column and confirms exact jurisdiction counts across all four US Census regions: 12 in North Central, 9 in Northeast, 17 in South (16 states plus Washington, D.C.), and 13 in West, totaling 51 rows. Base R also provides `system()` to call Unix from inside R, though running R scripts from the shell is cleaner and more reproducible for batch pipelines.
+
+### Exercise 5
+
+Following the chapter's US murders case study, let us build a structured workspace in R with separate subdirectories for regional CSV inputs (`regions`) and saved R objects (`rda`). Start a new chunk in `analysis.qmd` that creates `proj_dir <- file.path(tempdir(), "murders_project")` with subdirectories `regions` and `rda`, reads `murders.csv` with **[readr](https://readr.tidyverse.org/)**'s `read_csv()`, splits by `region` and writes one machine-friendly lowercase CSV per region (`north_central.csv`, `northeast.csv`, `south.csv`, `west.csv`) into `regions` using **[dplyr](https://dplyr.tidyverse.org/)**'s `group_walk(..., .keep = TRUE)`, and lists the created filenames with `basename(Sys.glob(file.path(proj_dir, "regions", "*.csv")))`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-5
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that creates proj_dir <- file.path(tempdir(), \"murders_project\") with subdirectories regions and rda, reads murders.csv with read_csv(), writes one lowercase CSV per region into regions using group_walk(..., .keep = TRUE), and lists the created filenames with basename(Sys.glob(file.path(proj_dir, \"regions\", \"*.csv\"))). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-5-answer
+#| echo: true
+proj_dir <- file.path(tempdir(), "murders_project")
+unlink(proj_dir, recursive = TRUE)
+dir.create(file.path(proj_dir, "regions"), recursive = TRUE)
+dir.create(file.path(proj_dir, "rda"), recursive = TRUE)
+
+read_csv(
+  system.file("extdata", "murders.csv", package = "dslabs"),
+  show_col_types = FALSE
+) |>
+  group_by(region) |>
+  group_walk(\(df, key) {
+    slug <- str_to_lower(str_replace_all(key$region, " ", "_"))
+    write_csv(df, file.path(proj_dir, "regions", paste0(slug, ".csv")))
+  }, .keep = TRUE)
+
+basename(Sys.glob(file.path(proj_dir, "regions", "*.csv")))
+```
+
+###
+
+Converting `"North Central"` to `north_central.csv` applies the Tidyverse Style Guide's file-naming rule: lowercase letters, underscores in place of spaces so Unix commands never need quoting, and `.csv` matching the comma-separated format. In R, `Sys.glob()` expands the `*` wildcard (`*.csv`) just as Unix does, while the `?` wildcard matches any single character (for instance, `file-???.html` matches `file-001.html` through `file-999.html`).
+
+### Exercise 6
+
+Add a new chunk in `analysis.qmd` that audits the four generated regional CSVs using `region_paths <- Sys.glob(file.path(proj_dir, "regions", "*.csv"))`, building a tibble with `region_file = basename(region_paths)`, `bytes = as.integer(file.info(region_paths)$size)`, and `lines = map_int(region_paths, \(f) length(readLines(f, warn = FALSE)))`, arranged from most to fewest `lines`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-6
+#| echo: false
+learnr2::question(
+  "Add a new chunk in analysis.qmd that audits the four generated regional CSVs using region_paths <- Sys.glob(file.path(proj_dir, \"regions\", \"*.csv\")), building a tibble with region_file = basename(region_paths), bytes = as.integer(file.info(region_paths)$size), and lines = map_int(region_paths, \\(f) length(readLines(f, warn = FALSE))), arranged from most to fewest lines. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-6-answer
+#| echo: true
+region_paths <- Sys.glob(file.path(proj_dir, "regions", "*.csv"))
+
+tibble(
+  region_file = basename(region_paths),
+  bytes = as.integer(file.info(region_paths)$size),
+  lines = map_int(region_paths, \(f) length(readLines(f, warn = FALSE)))
+) |>
+  arrange(desc(lines))
+```
+
+###
+
+Auditing the split files confirms that every row was preserved: `18 + 14 + 13 + 10 = 55` lines, equal to the 51 jurisdictions plus 4 one-line CSV headers. Notice too that 13-line `north_central.csv` (480 bytes) is larger than 14-line `west.csv` (385 bytes) because repeating `"North Central"` takes 9 more characters on every row than `"West"`.
+
+### Exercise 7
+
+Start a new chunk in `analysis.qmd` that batch-reads all four `region_paths` in a single pipeline with `map(\(f) read_csv(f, show_col_types = FALSE))` and `list_rbind()` from **purrr**, computes `rate = total / population * 100000`, stores the 51-row table as `murders_all`, and prints the 5 jurisdictions with the highest `rate` (`slice_max(rate, n = 5)` with `rate = round(rate, 2)`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-7
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that batch-reads all four region_paths with map(\\(f) read_csv(f, show_col_types = FALSE)) and list_rbind(), computes rate = total / population * 100000, stores the 51-row table as murders_all, and prints the 5 jurisdictions with the highest rate (with rate = round(rate, 2)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-7-answer
+#| echo: true
+murders_all <- region_paths |>
+  map(\(f) read_csv(f, show_col_types = FALSE)) |>
+  list_rbind() |>
+  mutate(rate = total / population * 100000)
+
+murders_all |>
+  mutate(rate = round(rate, 2)) |>
+  slice_max(rate, n = 5)
+```
+
+###
+
+Pairing `Sys.glob()` with `map()` and `list_rbind()` ingests an arbitrary directory of matching files in three lines without repeating `read_csv()`. Washington, D.C. leads the nation at 16.45 gun murders per 100,000 residents (99 murders in a population of 601,723), more than double second-place Louisiana (7.74) and triple third-place Missouri (5.36).
+
+### Exercise 8
+
+Add a chunk in `analysis.qmd` that summarizes `murders_all` by `region` into `region_summary` with `jurisdictions = n()`, `murders = as.integer(sum(total))`, `pooled_rate = round(sum(total) / sum(population) * 100000, 2)`, `median_rate = round(median(rate), 2)`, and `max_rate = round(max(rate), 2)`, arranged descending by `pooled_rate`. Save `region_summary` into the project's `rda` subdirectory with `saveRDS(region_summary, file.path(proj_dir, "rda", "region_summary.rds"))` and display `knitr::kable(region_summary, digits = 2)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-8
+#| echo: false
+learnr2::question(
+  "Add a chunk in analysis.qmd that summarizes murders_all by region into region_summary (jurisdictions, murders, pooled_rate, median_rate, and max_rate), arranges descending by pooled_rate, saves region_summary to file.path(proj_dir, \"rda\", \"region_summary.rds\") with saveRDS(), and displays knitr::kable(region_summary, digits = 2). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-8-answer
+#| echo: true
+region_summary <- murders_all |>
+  summarize(
+    jurisdictions = n(),
+    murders = as.integer(sum(total)),
+    pooled_rate = round(sum(total) / sum(population) * 100000, 2),
+    median_rate = round(median(rate), 2),
+    max_rate = round(max(rate), 2),
+    .by = region
+  ) |>
+  arrange(desc(pooled_rate))
+
+saveRDS(region_summary, file.path(proj_dir, "rda", "region_summary.rds"))
+knitr::kable(region_summary, digits = 2)
+```
+
+###
+
+Storing `region_summary.rds` inside `rda` mirrors the chapter's project layout by separating derived R objects from raw CSV inputs. Across all 9,403 US gun murders, the South accounts for 4,195 and leads in both pooled rate (3.63 per 100,000) and median state rate (3.40), whereas the West's pooled rate (2.66, pulled up by California's 1,257 murders) is more than double its median state rate (1.29).
+
+### Exercise 9
+
+To remove non-empty directories in Unix you pass the recursive flag `-r` to `rm` (`rm -r directory-name`), and in R you pass `recursive = TRUE` to `unlink()`. Practice safe recursive deletion on a disposable directory in the R Terminal without touching `proj_dir`:
+
+```r
+junk_dir <- file.path(tempdir(), "scratch_check")
+dir.create(junk_dir)
+writeLines("temporary note", file.path(junk_dir, "note.txt"))
+unlink(junk_dir, recursive = TRUE)
+dir.exists(junk_dir)
+```
+
+CP/CR.
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-9
+#| echo: false
+learnr2::question(
+  "Practice safe recursive deletion on a disposable directory in the R Terminal by creating scratch_check with a file inside it, calling unlink(junk_dir, recursive = TRUE), and checking dir.exists(junk_dir). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+> dir.exists(junk_dir)
+[1] FALSE
+```
+
+###
+
+In Unix, `rm -r` (or `rm -rf` when combined with the force flag `-f` for protected files) deletes an entire directory tree permanently with no undo. Whenever you combine `rm` or `unlink()` with wildcards such as `*.html`, always preview what matches with `ls *.html` or `Sys.glob()` first so you never erase unintended files.
+
+### Exercise 10
+
+Start a new chunk in `analysis.qmd` that sets `set.seed(1)` and plots `rate` (`x`) across `fct_reorder(region, rate, .fun = median)` (`y`) from `murders_all`, combining `geom_boxplot(outlier.shape = NA)` and `geom_jitter(position = position_jitter(height = 0.12, seed = 1))`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-10
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that sets set.seed(1) and plots rate (x) across fct_reorder(region, rate, .fun = median) (y) from murders_all, combining geom_boxplot(outlier.shape = NA) and geom_jitter(position = position_jitter(height = 0.12, seed = 1)). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-10-answer
+#| echo: true
+#| fig-alt: "Horizontal boxplots with jittered state points showing 2010 US gun murder rates per 100,000 residents across the four Census regions, ordered by median rate from West at the bottom to South at the top. One point in the South sits far to the right past 16."
+set.seed(1)
+murders_all |>
+  ggplot(aes(x = rate, y = fct_reorder(region, rate, .fun = median))) +
+  geom_boxplot(outlier.shape = NA) +
+  geom_jitter(position = position_jitter(height = 0.12, seed = 1))
+```
+
+###
+
+Ordering the y-axis by median rate places the South at the top (3.40), followed by North Central (1.97), Northeast (1.80), and West (1.29), while overlaying the 51 individual points reveals the extreme outlier past 16 in the South. Setting `outlier.shape = NA` inside `geom_boxplot()` keeps outliers from being drawn twice when jittered points sit on top.
+
+### Exercise 11
+
+Improve the plot. Color by `region` (hiding the redundant legend with `show.legend = FALSE`), label the jurisdictions with `rate > 7` using `geom_text_repel()`, add a Title Case title, a subtitle stating the main finding, a clear x-axis label with units, `y = NULL`, and a source caption with the year, and apply `theme_minimal()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Color by region (with show.legend = FALSE), label the jurisdictions with rate > 7 using geom_text_repel(), add a Title Case title, a subtitle stating the main finding, a clear x-axis label with units, y = NULL, and a source caption with the year, and apply theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: advanced-unix-and-multi-file-pipelines-11-answer
+#| echo: true
+#| fig-alt: "Polished horizontal boxplot and jittered dot plot of 2010 US gun murder rates per 100,000 residents across four Census regions. The South has the highest median rate at 3.40, and repelled labels highlight Louisiana at 7.74 and District of Columbia at 16.45."
+set.seed(1)
+murders_all |>
+  mutate(high_label = if_else(rate > 7, state, NA_character_)) |>
+  ggplot(aes(
+    x = rate,
+    y = fct_reorder(region, rate, .fun = median),
+    color = region
+  )) +
+  geom_boxplot(width = 0.45, outlier.shape = NA, alpha = 0.2, show.legend = FALSE) +
+  geom_jitter(
+    position = position_jitter(height = 0.12, seed = 1),
+    size = 2.2,
+    show.legend = FALSE
+  ) +
+  geom_text_repel(
+    aes(label = high_label),
+    size = 3,
+    na.rm = TRUE,
+    show.legend = FALSE
+  ) +
+  scale_x_continuous(labels = label_number()) +
+  theme_minimal() +
+  labs(
+    title = "US Gun Murder Rates by Census Region, 2010",
+    subtitle = "The South has the highest median rate at 3.40 per 100,000,\nwhile Louisiana (7.74) and Washington, D.C. (16.45) stand above every other jurisdiction",
+    x = "Gun murders per 100,000 residents",
+    y = NULL,
+    caption = "Source: FBI Uniform Crime Reports, 2010 (via dslabs package)"
+  )
+```
+
+###
+
+Labeling jurisdictions above 7 per 100,000 identifies Washington, D.C. (16.45) and Louisiana (7.74) directly, while the regional medians show that the South's median rate (3.40) exceeds every state in the Northeast except Pennsylvania (3.60) and every state in the West except Arizona (3.63). Because `murders_all` reads every matching CSV from `regions` via `Sys.glob()`, dropping a new regional file into that folder updates both the summary `.rds` and this figure automatically on render.
+
+## Summary
+
+This tutorial covered [Chapter 18: Organizing with Unix](https://rafalab.dfci.harvard.edu/dsbook-part-1/productivity/unix.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how to navigate and organize project directories in the Unix shell using paths, flags, pipes, and wildcards, and how to audit and batch-process files from R and the command line.
+
+For a hands-on continuation of pipes, filters, shell scripts, and `find`, work through Software Carpentry's [The Unix Shell](https://swcarpentry.github.io/shell-novice/). For naming files and organizing R project directories consistently, consult the files section of [The Tidyverse Style Guide](https://style.tidyverse.org/files.html).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your final plots and tables. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your final plots and tables. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/unix/blob/main/analysis.qmd
+```
+
+###
+
+In Unix you can press Tab at any time to auto-complete directory and file names, which saves keystrokes and prevents typos on long paths. As you encounter repetitive tasks, commands such as `find`, `tar`, `awk`, `sed`, and `ssh` extend the same composable shell workflow to searching trees, archiving folders, editing text streams, and working on remote servers.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/unix/
+```
+
+###
+
+Keeping raw inputs, intermediate `.rds` files, and Quarto reports in predictable subdirectories with relative paths ensures that `quarto render` and `quarto publish` work identically on your laptop and on any collaborator's machine. Next, Chapter 19 builds directly on these Unix habits to manage version history and branches with Git and GitHub.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "unix")
+```

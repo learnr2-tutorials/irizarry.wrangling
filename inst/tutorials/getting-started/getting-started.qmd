@@ -1,0 +1,992 @@
+---
+title: "Getting Started"
+subtitle: "Running R interactively and in Quarto scripts on US gun murders, and using R packages to separate Italian olive oils by region."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 1
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 1: Getting started](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/getting-started.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how to pair interactive exploration with reproducible Quarto scripts on US gun murders, and how to inspect and load R packages such as **[tidyverse](https://www.tidyverse.org/)** and **[dslabs](https://cran.r-project.org/package=dslabs)** to separate Italian olive oils by region.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `getting-started`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Getting Started"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named getting-started. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Getting Started\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+R was not created by software engineers for software development, but by statisticians as an interactive environment for data analysis. Saving your work in scripts such as `analysis.qmd` creates a permanent record of the analysis you performed, a key feature that facilitates reproducible work.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **tidyverse** and **dslabs**, with `#| message: false` so the startup messages stay out of the rendered page. Install either one if you do not have it. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and dslabs, with #| message: false so the startup messages stay out of the rendered page. Install either one if you do not have it. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+```
+
+###
+
+The first lines of code in an R script are dedicated to loading the libraries you will use, and once a package is installed, it only needs to be loaded with `library()` in each session. By default, exiting an interactive R session can save workspace objects into an `.RData` file that collaborators do not have, whereas rendering `analysis.qmd` runs your script from scratch in a clean session every time.
+
+## Running R on US gun murders
+
+Interactive data analysis starts in the *R console*, which executes expressions immediately, while Quarto scripts preserve the steps worth keeping. This topic moves from a quick calculation in the R Terminal to exploring and plotting 2010 gun murder totals across the 50 US states and the District of Columbia in `murders` from **dslabs**.
+
+### Exercise 1
+
+In the R Terminal, calculate a 15% tip on a meal that cost \$19.71 by running `0.15 * 19.71`. CP/CR.
+
+```{r}
+#| label: running-r-on-us-gun-murders-1
+#| echo: false
+learnr2::question(
+  "In the R Terminal, calculate a 15% tip on a meal that cost $19.71 by running 0.15 * 19.71. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: running-r-on-us-gun-murders-1-answer
+#| echo: true
+0.15 * 19.71
+```
+
+###
+
+The R console executes commands as you type them and returns `[1] 2.9565`, or about \$2.96 for the tip. Interactivity is an indispensable feature in data science because the ability to quickly explore values is a necessity for checking work.
+
+### Exercise 2
+
+Start a new chunk in `analysis.qmd` that converts `murders` to a tibble and prints it. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: running-r-on-us-gun-murders-2
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that converts murders to a tibble and prints it. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: running-r-on-us-gun-murders-2-answer
+#| echo: true
+as_tibble(murders)
+```
+
+###
+
+One of the great advantages of R over point-and-click analysis software is that you can save your work in scripts that can be executed again at any moment. Converting `murders` to a tibble displays the first 10 of its 51 rows, including the District of Columbia alongside the 50 states, with each jurisdiction's `abb`, `region`, `population`, and gun murder `total`.
+
+### Exercise 3
+
+In the R Terminal, run `?dslabs::murders`. Copy and paste the `Description` section of the help page.
+
+```{r}
+#| label: running-r-on-us-gun-murders-3
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?dslabs::murders. Copy and paste the Description section of the help page.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Description:
+
+     Gun murder data from FBI reports. Also contains the population of
+     each state.
+```
+
+###
+
+The `Details` section of the help page adds what the column names omit: both `population` and `total` are from 2010. Checking documentation early tells you the exact year and source of the counts before you interpret or label any graphic.
+
+### Exercise 4
+
+Replace the code in your working chunk so that it prints a `summary()` of `murders`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: running-r-on-us-gun-murders-4
+#| echo: false
+learnr2::question(
+  "Replace the code in your working chunk so that it prints a summary() of murders. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: running-r-on-us-gun-murders-4-answer
+#| echo: true
+summary(murders)
+```
+
+###
+
+State populations in 2010 span nearly two orders of magnitude, from 563,626 to 37,253,956, with a median of 4,339,367. Gun murder totals are strongly right-skewed too, running from 2.0 to 1,257.0 with a mean of 184.4 that is almost double the median of 97.0.
+
+### Exercise 5
+
+Replace the code in that chunk so that it summarizes `murders` by `region`, showing the number of jurisdictions, the total population, and the total gun murders in each region, sorted from most to fewest gun murders. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: running-r-on-us-gun-murders-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it summarizes murders by region, showing the number of jurisdictions, the total population, and the total gun murders in each region, sorted from most to fewest gun murders. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: running-r-on-us-gun-murders-5-answer
+#| echo: true
+as_tibble(murders) |>
+  summarize(
+    states = n(),
+    population = sum(population),
+    murders = sum(total),
+    .by = region
+  ) |>
+  arrange(desc(murders))
+```
+
+###
+
+The South contains 17 jurisdictions, counting the District of Columbia, and recorded 4,195 gun murders, more than the West (1,911) and North Central (1,828) combined. Part of that total comes from sheer population size, since 115,674,434 people lived in the South compared with 55,317,240 in the 9 Northeast states.
+
+### Exercise 6
+
+Replace the code in that chunk so that it displays the five rows of `murders` with the highest `total` gun murders. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: running-r-on-us-gun-murders-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it displays the five rows of murders with the highest total gun murders. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: running-r-on-us-gun-murders-6-answer
+#| echo: true
+as_tibble(murders) |>
+  slice_max(total, n = 5)
+```
+
+###
+
+California leads the nation with 1,257 gun murders, followed by Texas (805), Florida (669), New York (517), and Pennsylvania (457). Those five states are also the five most populous states in the country, confirming that raw murder counts mainly reflect how many people live in each state.
+
+### Exercise 7
+
+Replace the code in that chunk so that it displays the five rows of `murders` with the fewest `total` gun murders. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: running-r-on-us-gun-murders-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it displays the five rows of murders with the fewest total gun murders. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: running-r-on-us-gun-murders-7-answer
+#| echo: true
+as_tibble(murders) |>
+  slice_min(total, n = 5)
+```
+
+###
+
+Vermont had just 2 gun murders in 2010, while North Dakota (4), New Hampshire (5), Wyoming (5), and Hawaii (7) each had single-digit totals. Hawaii (1,360,301) and New Hampshire (1,316,470) have more than twice the population of Wyoming (563,626) yet nearly identical gun murder counts.
+
+### Exercise 8
+
+Replace the code in that chunk so that it computes each jurisdiction's gun murder rate per 100,000 residents and displays the five rows with the highest rate. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: running-r-on-us-gun-murders-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes each jurisdiction's gun murder rate per 100,000 residents and displays the five rows with the highest rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: running-r-on-us-gun-murders-8-answer
+#| echo: true
+as_tibble(murders) |>
+  mutate(rate = total / population * 100000) |>
+  slice_max(rate, n = 5)
+```
+
+###
+
+Dividing by population overturns the raw-count leaderboard: none of the five largest states remain, and the District of Columbia stands alone at 16.5 gun murders per 100,000 residents, more than twice Louisiana's second-highest rate of 7.74. Treating a dense city of 601,723 residents as a state-level row creates an urban outlier that stands out in every per-capita comparison.
+
+### Exercise 9
+
+Replace the code in that chunk so that it computes each region's overall gun murder rate per 100,000 residents from the regional murder and population totals, sorted from highest to lowest rate. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: running-r-on-us-gun-murders-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes each region's overall gun murder rate per 100,000 residents from the regional murder and population totals, sorted from highest to lowest rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: running-r-on-us-gun-murders-9-answer
+#| echo: true
+as_tibble(murders) |>
+  summarize(
+    population = sum(population),
+    murders = sum(total),
+    rate = murders / population * 100000,
+    .by = region
+  ) |>
+  arrange(desc(rate))
+```
+
+###
+
+Even on a per-capita basis, the South's rate of 3.63 gun murders per 100,000 residents exceeds North Central (2.73), the West (2.66), and the Northeast (2.66) by roughly a third. Code editors make multi-line pipelines like this easier to write and audit by adding color, indentation, and matching closing parentheses automatically.
+
+### Exercise 10
+
+Replace the code in that chunk with a scatterplot of `total` gun murders on the y-axis against `population` on the x-axis, coloring the points by `region`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: running-r-on-us-gun-murders-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a scatterplot of total gun murders on the y-axis against population on the x-axis, coloring the points by region. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: running-r-on-us-gun-murders-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of total gun murders against population for 51 US jurisdictions, colored by region. California, Texas, Florida, and New York stretch the axes past 3e+07 residents and 1,200 murders, crowding more than forty smaller states into the bottom-left corner."
+murders |>
+  ggplot(aes(x = population, y = total, color = region)) +
+  geom_point()
+```
+
+###
+
+Murder totals climb strongly with state population across the plot, which **[ggplot2](https://ggplot2.tidyverse.org/)** draws from **tidyverse**. Because California (37.3 million) and Texas (25.1 million) stretch the linear x-axis out past `3e+07`, more than 40 states below 10 million residents pile together in the lower-left corner.
+
+### Exercise 11
+
+Put both the x-axis and the y-axis on a base-10 logarithmic scale so that small and large states spread evenly across the scatterplot. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: running-r-on-us-gun-murders-11
+#| echo: false
+learnr2::question(
+  "Put both the x-axis and the y-axis on a base-10 logarithmic scale so that small and large states spread evenly across the scatterplot. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: running-r-on-us-gun-murders-11-answer
+#| echo: true
+#| fig-alt: "Scatterplot of total gun murders against population on base-10 logarithmic axes, colored by region. The 51 jurisdictions form a clear upward diagonal band from under 1e+06 residents and under 10 murders to over 3e+07 residents and over 1,000 murders, with one green South point near 600,000 residents and 100 murders sitting far above the band."
+murders |>
+  ggplot(aes(x = population, y = total, color = region)) +
+  geom_point() +
+  scale_x_log10() +
+  scale_y_log10()
+```
+
+###
+
+On log-10 scales, equal distances represent equal multiples of 10, spreading all 51 jurisdictions into a tight upward band from Vermont and Wyoming at the bottom left to California at the top right. The lone green point hovering near 100 murders on the far left is the District of Columbia, and most green South points sit along the upper edge of the band.
+
+### Exercise 12
+
+Improve the plot. Format both log axes with comma-separated numbers instead of scientific notation, and capitalize the legend title. Add a title, axis labels noting the log scale, a subtitle stating the main takeaway, and a caption naming the source and year. Give the plot a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: running-r-on-us-gun-murders-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Format both log axes with comma-separated numbers instead of scientific notation, and capitalize the legend title. Add a title, axis labels noting the log scale, a subtitle stating the main takeaway, and a caption naming the source and year. Give the plot a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: running-r-on-us-gun-murders-12-answer
+#| echo: true
+#| fig-alt: "Scatterplot of 2010 US gun murders against state population on comma-labeled logarithmic axes, colored by region. Gun murders rise steeply from under 10 in states below 1,000,000 residents to over 1,000 in California above 30,000,000, with Southern jurisdictions sitting near the top at almost every population size."
+murders |>
+  ggplot(aes(x = population, y = total, color = region)) +
+  geom_point(size = 2.2) +
+  scale_x_log10(labels = scales::label_comma()) +
+  scale_y_log10(labels = scales::label_comma()) +
+  theme_minimal() +
+  labs(
+    title = "US Gun Murders and State Population in 2010",
+    subtitle = "Gun murders rise steeply with population, with Southern jurisdictions\nsitting near the top at almost every population size",
+    x = "State population (log scale)",
+    y = "Gun murders (log scale)",
+    color = "Region",
+    caption = "Source: dslabs package, FBI Uniform Crime Reports, 2010"
+  )
+```
+
+###
+
+Formatting the tick marks with **[scales](https://scales.r-lib.org/)** replaces `1e+07` with `10,000,000`, making the population thresholds immediately readable without changing the underlying data. Keyboard shortcuts, called *key bindings*, speed up iterative refinements like this in VS Code when you edit and re-render repeatedly.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Plot US gun murders against state population
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: running-r-on-us-gun-murders-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Plot US gun murders against state population In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+8b4e2c1 (HEAD -> main, origin/main) Plot US gun murders against state population
+3d9a7f0 Load tidyverse and dslabs
+1a5c8e4 Initial commit
+```
+
+###
+
+Recording each completed analysis stage in Git pairs naturally with script-based workflows, giving you a versioned history alongside your Quarto file. While **tidyverse** handles our summaries here, packages such as **[data.table](https://rdatatable.gitlab.io/data.table/)** offer an alternative high-speed grammar for large tabular datasets in R.
+
+## R packages and Italian olive oils
+
+The functionality provided by a fresh install of R, called *base R*, is only a small fraction of what is possible, and the extra capabilities come from add-on *packages* shared on CRAN and GitHub. This topic inspects installed packages and package namespaces, then explores `dslabs::olive` to see how fatty acid percentages separate 572 Italian olive oils across Northern Italy, Sardinia, and Southern Italy.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that converts `installed.packages()` to a tibble, keeps the rows for `"base"`, `"dplyr"`, `"dslabs"`, `"ggplot2"`, and `"tidyverse"`, selects `Package`, `Version`, and `Priority`, and sorts by `Package`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that converts installed.packages() to a tibble, keeps the rows for \"base\", \"dplyr\", \"dslabs\", \"ggplot2\", and \"tidyverse\", selects Package, Version, and Priority, and sorts by Package. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-1-answer
+#| echo: true
+installed.packages() |>
+  as_tibble() |>
+  filter(Package %in% c("base", "dplyr", "dslabs", "ggplot2", "tidyverse")) |>
+  select(Package, Version, Priority) |>
+  arrange(Package)
+```
+
+###
+
+Installing **tidyverse** installs several packages at once, including **[dplyr](https://dplyr.tidyverse.org/)** and **ggplot2**, because a package automatically pulls in the *dependencies* whose functions it uses. Only `base` shows `Priority` equal to `"base"`, marking it as part of a fresh R installation, whereas the other four have `NA` because they are add-ons installed from CRAN.
+
+### Exercise 2
+
+Replace the code in that chunk so that it accesses `olive` explicitly from the **dslabs** namespace with `dslabs::olive`, converts it to a tibble, and prints it. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it accesses olive explicitly from the dslabs namespace with dslabs::olive, converts it to a tibble, and prints it. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-2-answer
+#| echo: true
+as_tibble(dslabs::olive)
+```
+
+###
+
+Writing `dslabs::olive` looks up `olive` directly inside the **dslabs** namespace, which works even before `library(dslabs)` is called and disambiguates objects when two packages use the same name. The tibble has 572 rows and 10 columns: `region`, `area`, and eight numeric columns giving each sample's fatty acid composition.
+
+### Exercise 3
+
+In the R Terminal, run `?dslabs::olive`. Copy and paste the `Description` and `Source` sections of the help page.
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-3
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?dslabs::olive. Copy and paste the Description and Source sections of the help page.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Description:
+
+     Composition in percentage of eight fatty acids found in the lipid
+     fraction of 572 Italian olive oils
+
+Source:
+
+     J. Zupan, and J. Gasteiger.  Neural Networks in Chemistry and Drug
+     Design.
+```
+
+###
+
+Because `library(dslabs)` is already loaded in your setup chunk, you can refer to `olive` directly in the remaining exercises without the `dslabs::` prefix. Chemists compiled these 572 samples to test whether fatty acid profiles can authenticate where an Italian olive oil was pressed.
+
+### Exercise 4
+
+Replace the code in your working chunk so that it counts the number of olive oil samples in each combination of `region` and `area`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-4
+#| echo: false
+learnr2::question(
+  "Replace the code in your working chunk so that it counts the number of olive oil samples in each combination of region and area. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-4-answer
+#| echo: true
+as_tibble(olive) |>
+  count(region, area)
+```
+
+###
+
+The 9 production areas nest cleanly inside the 3 regions: 3 areas in Northern Italy totaling 151 samples, 2 in Sardinia totaling 98, and 4 in Southern Italy totaling 323. `South-Apulia` alone contributes 206 oils, more than double any other area in the dataset.
+
+### Exercise 5
+
+Replace the code in that chunk so that it sums the eight fatty acid percentages for each olive oil sample and summarizes that row total with its minimum, median, mean, and maximum across all 572 samples. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it sums the eight fatty acid percentages for each olive oil sample and summarizes that row total with its minimum, median, mean, and maximum across all 572 samples. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-5-answer
+#| echo: true
+as_tibble(olive) |>
+  mutate(total_pct = rowSums(pick(-c(region, area)))) |>
+  summarize(
+    min = min(total_pct),
+    median = median(total_pct),
+    mean = mean(total_pct),
+    max = max(total_pct)
+  )
+```
+
+###
+
+The eight fatty acids add up to a median of 100.0% and a mean of 99.9%, spanning a narrow measurement band from 98.1% to 101.0%. Verifying row sums on compositional data confirms immediately that the numbers are stored on a 0 to 100 percentage scale rather than as 0 to 1 proportions.
+
+### Exercise 6
+
+Replace the code in that chunk so that it reshapes the eight fatty acid columns into long format and summarizes each fatty acid's minimum, median, and maximum percentage across all 572 oils, sorted from highest to lowest median. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it reshapes the eight fatty acid columns into long format and summarizes each fatty acid's minimum, median, and maximum percentage across all 572 oils, sorted from highest to lowest median. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-6-answer
+#| echo: true
+as_tibble(olive) |>
+  pivot_longer(-c(region, area), names_to = "fatty_acid", values_to = "percent") |>
+  summarize(
+    min = min(percent),
+    median = median(percent),
+    max = max(percent),
+    .by = fatty_acid
+  ) |>
+  arrange(desc(median))
+```
+
+###
+
+Reshaping wide columns into key-value rows with **[tidyr](https://tidyr.tidyverse.org/)** makes it easy to compare all eight acids at once: `oleic` acid dominates every bottle with a median of 73.0% (from 63.0% to 84.1%). `palmitic` (median 12.0%) and `linoleic` (10.3%) come next, while `eicosenoic` sits at the bottom with a median of just 0.17%.
+
+### Exercise 7
+
+Replace the code in that chunk so that it summarizes `eicosenoic` and `palmitic` acid by `region`, showing the minimum, median, and maximum of each. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it summarizes eicosenoic and palmitic acid by region, showing the minimum, median, and maximum of each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-7-answer
+#| echo: true
+as_tibble(olive) |>
+  summarize(
+    eic_min = min(eicosenoic),
+    eic_med = median(eicosenoic),
+    eic_max = max(eicosenoic),
+    palm_min = min(palmitic),
+    palm_med = median(palmitic),
+    palm_max = max(palmitic),
+    .by = region
+  )
+```
+
+###
+
+Trace `eicosenoic` acid separates Southern Italy without a single exception: every Southern sample measures between 0.10% and 0.58%, whereas every sample from Sardinia and Northern Italy measures between 0.01% and 0.03%. Southern Italy also has higher median `palmitic` acid (13.5%), while Sardinia (11.1%) and Northern Italy (10.9%) overlap completely between 10.3% and 12.1%.
+
+### Exercise 8
+
+Replace the code in that chunk so that it summarizes `linoleic` acid by `region` with its minimum, median, and maximum percentage, testing whether `linoleic` separates Sardinia from Northern Italy. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it summarizes linoleic acid by region with its minimum, median, and maximum percentage, testing whether linoleic separates Sardinia from Northern Italy. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-8-answer
+#| echo: true
+as_tibble(olive) |>
+  summarize(
+    lin_min = min(linoleic),
+    lin_med = median(linoleic),
+    lin_max = max(linoleic),
+    .by = region
+  )
+```
+
+###
+
+`linoleic` acid splits the two remaining regions with zero overlap: Northern Italy runs from 5.1% to 10.5% (median 6.8%), while Sardinia runs from 10.6% to 14.7% (median 11.5%). Southern Italy spans 4.48% to 14.6% on `linoleic`, which is why isolating Southern Italy with `eicosenoic` first is essential.
+
+### Exercise 9
+
+Replace the code in that chunk so that it predicts each oil's region using two rules — `"Southern Italy"` when `eicosenoic` exceeds 0.05, else `"Sardinia"` when `linoleic` exceeds 10.53, and `"Northern Italy"` otherwise — and counts combinations of actual `region` and predicted region. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it predicts each oil's region using two rules -- \"Southern Italy\" when eicosenoic exceeds 0.05, else \"Sardinia\" when linoleic exceeds 10.53, and \"Northern Italy\" otherwise -- and counts combinations of actual region and predicted region. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-9-answer
+#| echo: true
+as_tibble(olive) |>
+  mutate(
+    predicted = case_when(
+      eicosenoic > 0.05 ~ "Southern Italy",
+      linoleic > 10.53 ~ "Sardinia",
+      .default = "Northern Italy"
+    )
+  ) |>
+  count(region, predicted)
+```
+
+###
+
+All 151 Northern Italy oils, all 98 Sardinia oils, and all 323 Southern Italy oils land on the diagonal, classifying 572 out of 572 samples without a single mistake. Two chemical cutoffs discovered through simple summaries reproduce the work of a full classification model.
+
+### Exercise 10
+
+Replace the code in that chunk so that it reshapes `eicosenoic`, `linoleic`, and `palmitic` into long format and plots percentage against `region` using boxplots overlaid with jittered points, faceted into one panel per fatty acid with free y-axis scales. Hide boxplot outlier dots so no point is drawn twice. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it reshapes eicosenoic, linoleic, and palmitic into long format and plots percentage against region using boxplots overlaid with jittered points, faceted into one panel per fatty acid with free y-axis scales. Hide boxplot outlier dots so no point is drawn twice. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-10-answer
+#| echo: true
+#| fig-alt: "Three-panel boxplot and jittered-point chart of eicosenoic, linoleic, and palmitic acid percentages across Northern Italy, Sardinia, and Southern Italy, with separate y-axis scales. Southern Italy sits far above the other two regions on eicosenoic and higher on palmitic, while Sardinia sits completely above Northern Italy on linoleic, though the three region names crowd together along each x-axis."
+set.seed(1)
+olive |>
+  pivot_longer(
+    c(eicosenoic, linoleic, palmitic),
+    names_to = "fatty_acid",
+    values_to = "percent"
+  ) |>
+  ggplot(aes(x = region, y = percent)) +
+  geom_boxplot(outlier.shape = NA) +
+  geom_jitter(width = 0.15, alpha = 0.4) +
+  facet_wrap(~ fatty_acid, scales = "free_y")
+```
+
+###
+
+Free y-axis scales let `eicosenoic` (0.0% to 0.6%) share a figure with `linoleic` and `palmitic` (up to 18%), making both non-overlapping gaps visible alongside the `palmitic` shift in Southern Italy. In three narrow panels, however, `"Northern Italy"`, `"Sardinia"`, and `"Southern Italy"` run into one another along the x-axis.
+
+### Exercise 11
+
+Improve the plot. Break two-word region names onto two lines so the x-axis labels do not collide, title-case the panel headings, color by region without a redundant legend, and format the y-axis ticks with percent signs. Add a title, axis labels, a subtitle stating how the fatty acids separate the three regions, and a caption naming the source. Give the plot a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Break two-word region names onto two lines so the x-axis labels do not collide, title-case the panel headings, color by region without a redundant legend, and format the y-axis ticks with percent signs. Add a title, axis labels, a subtitle stating how the fatty acids separate the three regions, and a caption naming the source. Give the plot a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: r-packages-and-italian-olive-oils-11-answer
+#| echo: true
+#| fig-alt: "Three-panel boxplot and jittered-point chart of Eicosenoic, Linoleic, and Palmitic acid shares across Northern Italy, Sardinia, and Southern Italy, colored by region with percent tick labels. Eicosenoic acid isolates Southern Italy above 0.1% while Northern Italy and Sardinia stay near 0.02%, Palmitic acid sits higher in Southern Italy around 13.5%, and Linoleic acid separates Sardinia above 10.6% from Northern Italy at or below 10.5% with no overlap."
+set.seed(1)
+olive |>
+  mutate(region = str_replace(region, " ", "\n")) |>
+  pivot_longer(
+    c(eicosenoic, linoleic, palmitic),
+    names_to = "fatty_acid",
+    values_to = "percent"
+  ) |>
+  mutate(fatty_acid = str_to_title(fatty_acid)) |>
+  ggplot(aes(x = region, y = percent, color = region)) +
+  geom_boxplot(outlier.shape = NA, show.legend = FALSE) +
+  geom_jitter(width = 0.15, alpha = 0.4, size = 1.3, show.legend = FALSE) +
+  facet_wrap(~ fatty_acid, scales = "free_y") +
+  scale_y_continuous(labels = scales::label_percent(scale = 1)) +
+  theme_minimal() +
+  labs(
+    title = "Fatty Acid Composition of Italian Olive Oils by Region",
+    subtitle = "Eicosenoic acid isolates Southern Italy, and linoleic acid\nseparates Sardinia from Northern Italy with no overlap",
+    x = "Region of Italy",
+    y = "Share of lipid fraction",
+    caption = "Source: dslabs package, Zupan and Gasteiger (572 olive oils)"
+  )
+```
+
+###
+
+Overlaying jittered points on boxplots reveals what summary boxes hide: in `Linoleic`, Sardinia's 98 oils form two distinct clusters near 11.2% and 13.3%, corresponding to its inland and coastal areas. Passing `scale = 1` in **scales** appends `%` without multiplying values that are already stored as percentages.
+
+## Summary
+
+This tutorial covered [Chapter 1: Getting started](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/getting-started.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how to pair interactive exploration with reproducible Quarto scripts on US gun murders, and how to inspect and load R packages such as **tidyverse** and **dslabs** to separate Italian olive oils by region.
+
+For official documentation and ways to search R help resources, visit [Getting Help with R](https://www.r-project.org/help.html) on the R Project website. To inspect the Quarto scripts used to generate every chapter of the book, browse the [rafalab/dsbook-part-1 repository](https://github.com/rafalab/dsbook-part-1) on GitHub.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/getting-started/blob/main/analysis.qmd
+```
+
+###
+
+A good convention for naming scripts and repositories is to use a descriptive name with lower case letters, no spaces, and only hyphens to separate words, like `getting-started`. Keeping a list of all the packages you need at the top of a script also makes it easy to reinstall and rerun your work on any fresh installation of R.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/getting-started/
+```
+
+###
+
+R is free and open source, runs on Windows, macOS, and Linux, and lets scripts and data objects be shared seamlessly across platforms. Because developers across ecology, molecular biology, social sciences, and geography contribute add-on packages, R users gain early access to new data science methods as soon as they are published.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "getting-started")
+```

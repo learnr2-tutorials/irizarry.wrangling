@@ -1,0 +1,1072 @@
+---
+title: "Visualizing Data Distributions"
+subtitle: "Summarizing self-reported student heights with histograms, smoothed densities, and the normal curve, and using quantiles, Q-Q plots, and boxplots to spot data anomalies and skewed state populations."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 7
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 7: Visualizing data distributions](https://rafalab.dfci.harvard.edu/dsbook-part-1/dataviz/distributions.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how to summarize categorical and numeric variables with frequency tables, empirical cumulative distribution functions, histograms, smoothed densities, and the normal approximation in **[tidyverse](https://www.tidyverse.org/)** and **[dslabs](https://cran.r-project.org/package=dslabs)**, and how to use quantiles, Q-Q plots, and boxplots to check normality on human heights and US state populations.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `distributions`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Visualizing Data Distributions"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named distributions. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Visualizing Data Distributions\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+The most basic statistical summary of a list of objects or numbers is its *distribution*, a compact description of a list with many entries. More often than not, the best way to share or explore these summaries is through data visualization rather than relying solely on two numbers like an average and a standard deviation.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **tidyverse** and **dslabs**, with `#| message: false` so the startup messages stay out of the rendered page. Install either one if you do not have it. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and dslabs, with #| message: false so the startup messages stay out of the rendered page. Install either one if you do not have it. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+```
+
+###
+
+The two main variable types are *categorical*, when entries represent groups such as sex or US region, and *numeric*, when entries are numbers such as population sizes or heights. Categorical variables can be *ordinal* (ordered groups like mild, medium, hot) or unordered, whereas numeric variables can be *discrete* counts or *continuous* measurements that take any value if measured with enough precision.
+
+## Histograms, densities, and the normal curve
+
+Pretend that we have to describe the heights of our classmates to an extraterrestrial visitor who has never seen humans, using the self-reported `heights` dataset in **dslabs**. This topic builds from a categorical frequency table and empirical cumulative distribution function up to histograms, smoothed densities, and the two-number normal approximation across male and female student heights.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that converts `heights` to a tibble and prints it. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that converts heights to a tibble and prints it. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-1-answer
+#| echo: true
+as_tibble(heights)
+```
+
+###
+
+`heights` stores 1,050 self-reported student measurements across two columns: a categorical factor `sex` (`"Female"` or `"Male"`) and a continuous numeric `height` in inches. Sending this raw list of 1,050 numbers is an ineffective way to convey what human heights look like when a distribution can summarize them compactly.
+
+### Exercise 2
+
+In the R Terminal, run `?dslabs::heights`. Copy and paste the `Description` and `Details` sections of the help page.
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-2
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?dslabs::heights. Copy and paste the Description and Details sections of the help page.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Description:
+
+     Self-reported heights and sex. The heights were converted to
+     inches from the original data included in ‘reported_heights’.
+
+Details:
+
+        • sex. A factor with the self-reported sex.
+
+        • height. A numeric vector with self-reported heights in
+          inches.
+```
+
+###
+
+Reporting the frequency of each individual number is not an effective summary for continuous numeric data because most entries are unique or nearly so. While many students reported whole numbers like `68` inches, others reported values like `68.50394` and `68.89764` inches converted from 174 and 175 centimeters, producing 139 distinct height values across the 1,050 rows.
+
+### Exercise 3
+
+Replace the code in your working chunk so that it computes the proportion of `"Female"` and `"Male"` students in `heights` by passing `table(heights$sex)` to `prop.table()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-3
+#| echo: false
+learnr2::question(
+  "Replace the code in your working chunk so that it computes the proportion of \"Female\" and \"Male\" students in heights by passing table(heights$sex) to prop.table(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-3-answer
+#| echo: true
+prop.table(table(heights$sex))
+```
+
+###
+
+With categorical data, the distribution simply describes the proportion of each unique category. This two-category frequency table needs no plot because one number describes everything: 22.7% of the 1,050 students (238) are female and the remaining 77.3% (812) are male.
+
+### Exercise 4
+
+Replace the code in that chunk so that it builds an empirical cumulative distribution function on `"Male"` student heights with `ecdf()` and evaluates it at `63`, `69`, `72`, and `75` inches in a tibble with columns `inches` and `cdf`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it builds an empirical cumulative distribution function on \"Male\" student heights with ecdf() and evaluates it at 63, 69, 72, and 75 inches in a tibble with columns inches and cdf. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-4-answer
+#| echo: true
+male_ecdf <- heights |>
+  filter(sex == "Male") |>
+  pull(height) |>
+  ecdf()
+
+tibble(
+  inches = c(63, 69, 72, 75),
+  cdf = male_ecdf(inches)
+)
+```
+
+###
+
+The empirical cumulative distribution function (eCDF) reports the proportion of the data less than or equal to $a$ for any value $a$, showing here that 50.7% of male heights are at or below 69 inches and 33.4% (`0.841 - 0.507`) fall in $(69, 72]$. Plotting the eCDF is not very popular in practice because it does not easily convey where a distribution is centered, whether it is symmetric, or what range holds most of the values.
+
+### Exercise 5
+
+Replace the code in that chunk so that it filters `heights` to `"Male"` students and plots a histogram of `height` in **[ggplot2](https://ggplot2.tidyverse.org/)** using 1-inch bins (`binwidth = 1`) outlined in `"black"`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it filters heights to \"Male\" students and plots a histogram of height in ggplot2 using 1-inch bins (binwidth = 1) outlined in \"black\". Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-5-answer
+#| echo: true
+#| fig-alt: "Histogram of self-reported heights for 812 male students in 1-inch bins outlined in black. Counts rise symmetrically from near zero around 50 inches to a central peak of more than 100 students per bin near 69 and 70 inches, then taper back toward zero just above 82 inches."
+heights |>
+  filter(sex == "Male") |>
+  ggplot(aes(x = height)) +
+  geom_histogram(binwidth = 1, color = "black")
+```
+
+###
+
+Histograms divide the span of numeric data into non-overlapping equal-sized intervals and plot the count in each bin as a bar along a numerical x-axis. Treating values like 64, 64.1, and 64.2 inches the same inside a 1-inch bin sacrifices negligible detail while immediately showing that the 812 male heights span 50.0 to 82.7 inches symmetrically around 69 inches, with 92.0% in $(63, 75]$.
+
+### Exercise 6
+
+Replace the code in that chunk so that it plots smoothed density curves of `height` for both sexes on the same graph with `geom_density(alpha = 0.3)` mapped to `fill = sex`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots smoothed density curves of height for both sexes on the same graph with geom_density(alpha = 0.3) mapped to fill = sex. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-6-answer
+#| echo: true
+#| fig-alt: "Overlapping translucent smooth density curves of self-reported height in inches for Female and Male students. The female curve peaks near 65 inches with a noticeable right-hand bump near 68 inches, while the male curve forms a smooth bell centered near 69 inches."
+heights |>
+  ggplot(aes(x = height, fill = sex)) +
+  geom_density(alpha = 0.3)
+```
+
+###
+
+Smooth density plots remove the jagged edges of histogram bins and choose y-axis values so that the total area under each curve adds up to 1, meaning the area over any interval approximates the proportion of data in that interval. Densities make it much easier to compare two distributions at once, revealing both the upward shift of male heights and an unexpected second bump on the female curve near 68 inches.
+
+### Exercise 7
+
+Replace the code in that chunk so that it summarizes `heights` by `sex` with the count `n()`, average `mean()`, and sample standard deviation `sd()` of `height`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it summarizes heights by sex with the count n(), average mean(), and sample standard deviation sd() of height. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-7-answer
+#| echo: true
+heights |>
+  summarize(
+    n = n(),
+    average = mean(height),
+    sd = sd(height),
+    .by = sex
+  )
+```
+
+###
+
+The normal distribution, also known as the bell curve and the Gaussian distribution, can be adapted to datasets with completely different value ranges by adjusting just two numbers: the average and the standard deviation (`sd()`, which divides by `length(x) - 1`). Male students average 69.3 inches with an SD of 3.61 inches, whereas female students average 64.9 inches with an SD of 3.76 inches.
+
+### Exercise 8
+
+Replace the code in that chunk so that it standardizes `height` into $z$-scores within each `sex` using `as.numeric(scale(height))` and summarizes each `sex` with the proportion within 2 standard deviations (`abs(z) <= 2`) and the count beyond 3 standard deviations (`abs(z) > 3`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it standardizes height into z-scores within each sex using as.numeric(scale(height)) and summarizes each sex with the proportion within 2 standard deviations (abs(z) <= 2) and the count beyond 3 standard deviations (abs(z) > 3). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-8-answer
+#| echo: true
+heights |>
+  mutate(z = as.numeric(scale(height)), .by = sex) |>
+  summarize(
+    prop_within_2sd = mean(abs(z) <= 2),
+    n_beyond_3sd = sum(abs(z) > 3),
+    .by = sex
+  )
+```
+
+###
+
+Converting heights to standard units with `scale()` expresses each measurement in SDs from its group average, matching a *standard normal* distribution with average 0 and SD 1. Both sexes have 95.0% of values within 2 SDs of the average (close to the theoretical 95.4%), yet 7 male and 7 female entries sit more than 3 SDs out—far more than the 0.27% tail rate (2 males and under 1 female) expected under a pure normal curve.
+
+### Exercise 9
+
+Replace the code in that chunk so that it compares the empirical proportion of `"Male"` heights in `(69, 72]`, in `(63, 75]`, and strictly above `79` inches against the normal approximation from `pnorm()` evaluated with the male `mean()` and `sd()`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it compares the empirical proportion of \"Male\" heights in (69, 72], in (63, 75], and strictly above 79 inches against the normal approximation from pnorm() evaluated with the male mean() and sd(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-9-answer
+#| echo: true
+male_heights <- heights |>
+  filter(sex == "Male") |>
+  pull(height)
+
+m <- mean(male_heights)
+s <- sd(male_heights)
+
+tibble(
+  interval = c("(69, 72]", "(63, 75]", "> 79"),
+  empirical = c(
+    mean(male_heights > 69 & male_heights <= 72),
+    mean(male_heights > 63 & male_heights <= 75),
+    mean(male_heights > 79)
+  ),
+  normal_approx = c(
+    pnorm(72, m, s) - pnorm(69, m, s),
+    pnorm(75, m, s) - pnorm(63, m, s),
+    1 - pnorm(79, m, s)
+  )
+)
+```
+
+###
+
+When a distribution is approximately normal, `pnorm()` approximates interval proportions from just the average and SD: it estimates 30.6% in $(69, 72]$ against 33.4% observed (nudged up because students round to whole inches `70`, `71`, and `72`) and 90.2% in $(63, 75]$ against 92.0% observed. In the extreme upper tail above 79 inches (6 feet 7 inches), however, the observed share of 0.62% (5 men) is nearly double the normal prediction of 0.37% (3 men).
+
+### Exercise 10
+
+Replace the code in that chunk so that it filters `heights` to `"Female"` students and combines the 5 shortest rows (`slice_min()`) and 5 tallest rows (`slice_max()`, both with `with_ties = FALSE`) into one tibble. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it filters heights to \"Female\" students and combines the 5 shortest rows (slice_min()) and 5 tallest rows (slice_max(), both with with_ties = FALSE) into one tibble. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-10-answer
+#| echo: true
+female_heights <- as_tibble(heights) |>
+  filter(sex == "Female")
+
+bind_rows(
+  slice_min(female_heights, height, n = 5, with_ties = FALSE),
+  slice_max(female_heights, height, n = 5, with_ties = FALSE)
+)
+```
+
+###
+
+Because these are reported heights, the five smallest female values (`51`, `52`, `52`, `53`, and `55` inches) likely came from students who meant to enter `5'1"`, `5'2"`, `5'3"`, or `5'5"`. At the upper end, reported female heights from `74.8` to `79.0` inches suggest that `"Female"` was the form's default sex and some male students entered their heights without changing it.
+
+### Exercise 11
+
+Replace the code in that chunk so that it plots a smoothed density of `height` faceted by `sex`, overlaid in each panel with the theoretical normal density curve (`dnorm()`) built from that sex's `mean()` and `sd()`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots a smoothed density of height faceted by sex, overlaid in each panel with the theoretical normal density curve (dnorm()) built from that sex's mean() and sd(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-11-answer
+#| echo: true
+#| fig-alt: "Two-panel density plot of student heights faceted into Female and Male, with shaded empirical densities and black normal bell curves overlaid. The Male density aligns closely with its normal curve around 69 inches, while the Female density rises sharper near 65 inches and bulges above its normal curve near 68 to 70 inches."
+normal_curves <- heights |>
+  summarize(m = mean(height), s = sd(height), .by = sex) |>
+  reframe(
+    height = seq(50, 83, length.out = 200),
+    density = dnorm(height, m, s),
+    .by = sex
+  )
+
+heights |>
+  ggplot(aes(x = height)) +
+  geom_density(aes(fill = sex), alpha = 0.35) +
+  geom_line(data = normal_curves, aes(y = density), linewidth = 0.9) +
+  facet_wrap(~ sex)
+```
+
+###
+
+Building the two reference curves with `reframe()` in **[dplyr](https://dplyr.tidyverse.org/)** lets you compare each empirical density directly against its two-number normal approximation. While the male curve tracks its black bell curve closely around 69.3 inches, the female density exhibits both a sharper central peak near 65 inches and the extra right-hand shoulder around 68 to 70 inches.
+
+### Exercise 12
+
+Improve the plot. Hide the redundant fill legend, apply `theme_minimal()`, and remove the y-axis label, text, and ticks since raw density values are not directly interpretable. Add a title, a human-readable x-axis label with units, a subtitle stating where the normal curve fits and where survey errors distort it, and a caption naming the source and sample sizes. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Hide the redundant fill legend, apply theme_minimal(), and remove the y-axis label, text, and ticks since raw density values are not directly interpretable. Add a title, a human-readable x-axis label with units, a subtitle stating where the normal curve fits and where survey errors distort it, and a caption naming the source and sample sizes. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-12-answer
+#| echo: true
+#| fig-alt: "Polished two-panel density chart of self-reported student heights in inches for Female and Male students against fitted black normal curves, with the y-axis removed. Male heights match their bell curve closely around 69.3 inches, while female heights show a narrower central peak near 65 inches and an extra shoulder near 68 inches."
+normal_curves <- heights |>
+  summarize(m = mean(height), s = sd(height), .by = sex) |>
+  reframe(
+    height = seq(50, 83, length.out = 200),
+    density = dnorm(height, m, s),
+    .by = sex
+  )
+
+heights |>
+  ggplot(aes(x = height)) +
+  geom_density(aes(fill = sex), alpha = 0.35, show.legend = FALSE) +
+  geom_line(data = normal_curves, aes(y = density), linewidth = 0.9) +
+  facet_wrap(~ sex) +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank()
+  ) +
+  labs(
+    title = "Self-Reported Student Heights Compared to Normal Curves",
+    subtitle = "Male heights follow a normal curve closely around 69.3 inches, while female heights\nshow an extra shoulder near 68 inches from likely survey entry errors",
+    x = "Height (inches)",
+    y = NULL,
+    caption = "Source: dslabs package, self-reported student heights (238 female, 812 male)"
+  )
+```
+
+###
+
+Dropping the y-axis on a finished density plot keeps readers from reading meaningless vertical height values off the scale, focusing attention on center, spread, and shape where area encodes proportion. Visualizing the full distribution uncovered a data-collection flaw in the female heights that reporting `64.9 +/- 3.76` inches alone would have hidden completely.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Compare student height densities to normal curves
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: histograms-densities-and-the-normal-curve-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Compare student height densities to normal curves In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c4b2e1 (HEAD -> main, origin/main) Compare student height densities to normal curves
+5a8d1f3 Load tidyverse and dslabs
+1e3f7a2 Initial commit
+```
+
+###
+
+Saving a commit after finishing the first topic's graphic records a clean milestone in your repository history. Next, we turn to quantiles, Q-Q plots, and boxplots to check normality systematically and summarize skewed US state data where the normal approximation does not apply at all.
+
+## Quantiles, Q-Q plots, and boxplots
+
+Percentiles, quantile-quantile (Q-Q) plots, and boxplots let us compare distributions side by side and summarize skewed data where the average and standard deviation mislead. This topic checks normality with quantiles and Q-Q plots on `heights`, then uses five-number summaries and stratified boxplots on `murders` to see how sharply US state populations and gun murder rates depart from the normal curve.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that computes the 10th, 30th, 50th, 70th, and 90th percentiles (`c(0.10, 0.30, 0.50, 0.70, 0.90)`) of `height` for `"Female"` and `"Male"` students with `quantile()`, alongside the theoretical normal quantiles for `"Male"` heights from `qnorm()`, in one tibble. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that computes the 10th, 30th, 50th, 70th, and 90th percentiles (c(0.10, 0.30, 0.50, 0.70, 0.90)) of height for \"Female\" and \"Male\" students with quantile(), alongside the theoretical normal quantiles for \"Male\" heights from qnorm(), in one tibble. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-1-answer
+#| echo: true
+probs <- c(0.10, 0.30, 0.50, 0.70, 0.90)
+male_h <- heights$height[heights$sex == "Male"]
+female_h <- heights$height[heights$sex == "Female"]
+
+tibble(
+  percentile = probs * 100,
+  female = quantile(female_h, probs),
+  male = quantile(male_h, probs),
+  male_normal = qnorm(probs, mean(male_h), sd(male_h))
+)
+```
+
+###
+
+`quantile(x, p)` returns the value at or below which proportion `p` of the data in `x` falls, and *percentiles* are the special case where $p$ is one of $0.01, 0.02, \ldots, 0.99$, with the 50th percentile known as the *median*. Male percentiles sit roughly 4 inches above female percentiles (`69.0` vs `65.0` inches at the median) and agree with theoretical `qnorm()` values within 0.7 inches across all five checkpoints.
+
+### Exercise 2
+
+Replace the code in your working chunk so that it standardizes `height` within each `sex` using `as.numeric(scale(height))` and draws a normal Q-Q plot (`aes(sample = z)`) with `geom_qq()` and `geom_qq_line()`, faceted by `sex`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-2
+#| echo: false
+learnr2::question(
+  "Replace the code in your working chunk so that it standardizes height within each sex using as.numeric(scale(height)) and draws a normal Q-Q plot (aes(sample = z)) with geom_qq() and geom_qq_line(), faceted by sex. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-2-answer
+#| echo: true
+#| fig-alt: "Two-panel normal quantile-quantile plot of standardized student heights faceted by Female and Male, each with a straight reference line. Male points hug the reference line tightly between -2 and +2 standard deviations aside from extreme tail points beyond 3 SDs, whereas Female points curve sharply downward below -2 SDs and bow upward above +2 SDs."
+heights |>
+  mutate(z = as.numeric(scale(height)), .by = sex) |>
+  ggplot(aes(sample = z)) +
+  geom_qq() +
+  geom_qq_line(color = "steelblue", linewidth = 0.8) +
+  facet_wrap(~ sex)
+```
+
+###
+
+A Q-Q plot pairs observed sample quantiles against theoretical normal quantiles across the entire distribution at once, so points from a normal sample lie along `geom_qq_line()`. Male heights track the diagonal closely between $-2$ and $+2$ SDs (with flat staircase steps caused by whole-inch rounding), whereas female heights pull sharply above the line at the top (`74` to `79` inches) and plunge below it at the bottom (`51` to `55` inches).
+
+### Exercise 3
+
+Replace the code in that chunk so that it computes the five-number summary — minimum, 25th percentile, median, 75th percentile, and maximum — along with `IQR()` of `height` stratified by `sex`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes the five-number summary -- minimum, 25th percentile, median, 75th percentile, and maximum -- along with IQR() of height stratified by sex. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-3-answer
+#| echo: true
+heights |>
+  summarize(
+    min = min(height),
+    q25 = quantile(height, 0.25),
+    median = median(height),
+    q75 = quantile(height, 0.75),
+    max = max(height),
+    iqr = IQR(height),
+    .by = sex
+  )
+```
+
+###
+
+Setting $p = 0.25, 0.50,$ and $0.75$ gives the *quartiles*, and the distance between the 25th and 75th percentiles is the *interquartile range* (`IQR()`), which captures the middle half of the data without being distorted by extreme tails. The middle 50% of males span a 5-inch band from `67` to `72` inches (median `69.0`), while the middle 50% of females span a 4-inch band from `63` to `67` inches (median `65.0`).
+
+### Exercise 4
+
+Replace the code in that chunk so that it draws side-by-side boxplots of `height` against `sex` with `geom_boxplot(aes(fill = sex))`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it draws side-by-side boxplots of height against sex with geom_boxplot(aes(fill = sex)). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-4-answer
+#| echo: true
+#| fig-alt: "Side-by-side boxplots of self-reported student height in inches for Female and Male students. The Male box sits higher around a median of 69 inches compared to 65 inches for Female, with similar box heights of 4 to 5 inches and outlier dots above and below both whiskers."
+heights |>
+  ggplot(aes(x = sex, y = height, fill = sex)) +
+  geom_boxplot()
+```
+
+###
+
+A boxplot displays the 25th and 75th percentiles as a box, marks the median with a horizontal bar, extends whiskers to the furthest non-outlier points within $1.5 \times \text{IQR}$, and plots *outliers* beyond the whiskers as individual dots. Side-by-side boxplots immediately show that males are taller on average with similar interquartile ranges while isolating the suspicious low (`50` to `55` inches) and high (`74` to `82.7` inches) entries in both groups.
+
+### Exercise 5
+
+Replace the code in that chunk so that it summarizes 2010 US state `population` in millions (`population / 1e6`) across the 51 jurisdictions in `murders` with `mean()`, `sd()`, the five-number summary, and the impossible share below zero (`pnorm(0, mean, sd)`) predicted by a normal curve. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it summarizes 2010 US state population in millions (population / 1e6) across the 51 jurisdictions in murders with mean(), sd(), the five-number summary, and the impossible share below zero (pnorm(0, mean, sd)) predicted by a normal curve. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-5-answer
+#| echo: true
+murders |>
+  mutate(pop_m = population / 1e6) |>
+  summarize(
+    mean = mean(pop_m),
+    sd = sd(pop_m),
+    min = min(pop_m),
+    q25 = quantile(pop_m, 0.25),
+    median = median(pop_m),
+    q75 = quantile(pop_m, 0.75),
+    max = max(pop_m),
+    pnorm_below_zero = pnorm(0, mean(pop_m), sd(pop_m))
+  )
+```
+
+###
+
+On right-skewed state populations, the normal approximation fails outright: the SD (`6.86` million) is larger than the mean (`6.08` million), and a fitted normal curve claims that 18.8% of US states have negative populations. Because a handful of populous states pull the mean far above the median (`4.34` million), the five-number summary (`0.56` to `37.3` million, middle half `1.70` to `6.64` million) gives an honest compact summary where mean and SD mislead.
+
+### Exercise 6
+
+Replace the code in that chunk so that it adds `pop_millions = population / 1e6` and gun murder `rate = total / population * 100000` to `murders`, selects `state`, `abb`, `region`, `pop_millions`, and `rate`, sorts from largest to smallest population, and prints the top 6 rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it adds pop_millions = population / 1e6 and gun murder rate = total / population * 100000 to murders, selects state, abb, region, pop_millions, and rate, sorts from largest to smallest population, and prints the top 6 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-6-answer
+#| echo: true
+as_tibble(murders) |>
+  mutate(
+    pop_millions = population / 1e6,
+    rate = total / population * 100000
+  ) |>
+  select(state, abb, region, pop_millions, rate) |>
+  arrange(desc(pop_millions)) |>
+  head(6)
+```
+
+###
+
+Four states — California (`37.3` million), Texas (`25.1` million), Florida (`19.7` million), and New York (`19.4` million) — exceed the upper boxplot fence ($6.64 + 1.5 \times 4.94 = 14.0$ million) and stand apart as formal right-tail population outliers. Even fifth-ranked Illinois (`12.8` million) and sixth-ranked Pennsylvania (`12.7` million) hold nearly three times the median state's population (`4.34` million).
+
+### Exercise 7
+
+Replace the code in that chunk so that it standardizes both raw `population` and `log10(population)` in `murders`, reshapes them into long format with **[tidyr](https://tidyr.tidyverse.org/)**, and draws a faceted Q-Q plot (`geom_qq()` and `geom_qq_line()`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it standardizes both raw population and log10(population) in murders, reshapes them into long format with tidyr, and draws a faceted Q-Q plot (geom_qq() and geom_qq_line()). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-7-answer
+#| echo: true
+#| fig-alt: "Two-panel normal Q-Q plot comparing standardized Log10 population and standardized Raw population across the 51 US jurisdictions, with red reference lines. Raw population flattens along a floor near -0.8 SDs on the left and curves steeply up past +4.5 SDs on the right, whereas Log10 population aligns closely along the straight diagonal line."
+murders |>
+  transmute(
+    `Raw population` = as.numeric(scale(population)),
+    `Log10 population` = as.numeric(scale(log10(population)))
+  ) |>
+  pivot_longer(everything(), names_to = "scale_type", values_to = "z") |>
+  ggplot(aes(sample = z)) +
+  geom_qq() +
+  geom_qq_line(color = "firebrick", linewidth = 0.8) +
+  facet_wrap(~ scale_type)
+```
+
+###
+
+In `Raw population`, small states bunch against a hard floor near $-0.8$ SDs while California rockets past $+4.5$ SDs, producing the classic upward-curving signature of severe right skew on a Q-Q plot. Applying `log10()` pulls the mega-states in and spreads small states apart so all 51 jurisdictions track `geom_qq_line()` closely, showing that US state populations are approximately normal on a logarithmic scale.
+
+### Exercise 8
+
+Replace the code in that chunk so that it computes gun murder `rate = total / population * 100000` in `murders` and filters to the outlier jurisdictions above the upper boxplot whisker (`quantile(rate, 0.75) + 1.5 * IQR(rate)`), returning `state`, `region`, `population`, `total`, and `rate` sorted from highest to lowest `rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes gun murder rate = total / population * 100000 in murders and filters to the outlier jurisdictions above the upper boxplot whisker (quantile(rate, 0.75) + 1.5 * IQR(rate)), returning state, region, population, total, and rate sorted from highest to lowest rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-8-answer
+#| echo: true
+as_tibble(murders) |>
+  mutate(rate = total / population * 100000) |>
+  filter(rate > quantile(rate, 0.75) + 1.5 * IQR(rate)) |>
+  select(state, region, population, total, rate) |>
+  arrange(desc(rate))
+```
+
+###
+
+In Chapter 7's boxplot of US gun murder rates, the median sits at `2.69` per 100,000, the non-outlier states span `0.32` (Vermont) to `5.36` (Missouri), and two outlier dots stand well above the upper whisker. Those two exceptions are the District of Columbia (`16.5` per 100,000, a city rather than a state) and Louisiana (`7.74` per 100,000).
+
+### Exercise 9
+
+Replace the code in that chunk so that it stratifies `murders` by `region` and summarizes `population / 1e6` with count `n()`, minimum, median, maximum, and `IQR()`, sorted from highest to lowest median. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it stratifies murders by region and summarizes population / 1e6 with count n(), minimum, median, maximum, and IQR(), sorted from highest to lowest median. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-9-answer
+#| echo: true
+as_tibble(murders) |>
+  mutate(pop_millions = population / 1e6) |>
+  summarize(
+    n = n(),
+    min = min(pop_millions),
+    median = median(pop_millions),
+    max = max(pop_millions),
+    iqr = IQR(pop_millions),
+    .by = region
+  ) |>
+  arrange(desc(median))
+```
+
+###
+
+Dividing observations into groups based on an associated variable — called *stratification*, with the resulting subgroups called *strata* — uncovers regional contrasts hidden in the national total. Even though the `West` contains the country's largest state (California at `37.3` million), its 13 states have the lowest median population (`2.70` million), less than half the `North Central` median (`5.50` million).
+
+### Exercise 10
+
+Replace the code in that chunk so that it sets `set.seed(1)` and plots side-by-side boxplots overlaid with jittered points of state `population` in millions against `region`, ordering `region` by median population (`fct_reorder(region, pop_millions, .fun = median)`) and hiding duplicate boxplot outlier dots (`outlier.shape = NA`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it sets set.seed(1) and plots side-by-side boxplots overlaid with jittered points of state population in millions against region, ordering region by median population (fct_reorder(region, pop_millions, .fun = median)) and hiding duplicate boxplot outlier dots (outlier.shape = NA). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-10-answer
+#| echo: true
+#| fig-alt: "Boxplots with jittered points of 2010 US state population in millions across West, Northeast, South, and North Central on a linear y-axis. California near 37 million and Texas near 25 million stretch the y-axis so high that most states under 10 million crowd into the bottom quarter of the plot."
+set.seed(1)
+murders |>
+  mutate(
+    pop_millions = population / 1e6,
+    region = fct_reorder(region, pop_millions, .fun = median)
+  ) |>
+  ggplot(aes(x = region, y = pop_millions)) +
+  geom_boxplot(outlier.shape = NA) +
+  geom_jitter(width = 0.15, alpha = 0.6)
+```
+
+###
+
+On a raw linear y-axis, California (`37.3` million), Texas (`25.1` million), Florida (`19.7` million), and New York (`19.4` million) stretch the vertical scale so high that the 38 jurisdictions below `10` million squeeze into the bottom quarter of the frame. Comparing lower quartiles and small states across regions calls for the logarithmic scale that straightened our Q-Q plot in Exercise 7.
+
+### Exercise 11
+
+Improve the plot. Plot `population` on a base-10 logarithmic y-axis (`scale_y_log10()`) with comma-formatted tick labels from **[scales](https://scales.r-lib.org/)**, color the boxes and points by `region` without a redundant legend, and apply `theme_minimal()`. Add a title, human-readable axis labels, a subtitle stating how the West holds both the largest state and the lowest regional median, and a caption naming the source and year. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Plot population on a base-10 logarithmic y-axis (scale_y_log10()) with comma-formatted tick labels from scales, color the boxes and points by region without a redundant legend, and apply theme_minimal(). Add a title, human-readable axis labels, a subtitle stating how the West holds both the largest state and the lowest regional median, and a caption naming the source and year. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: quantiles-q-q-plots-and-boxplots-11-answer
+#| echo: true
+#| fig-alt: "Polished boxplot and jittered-point chart of 2010 US state populations across West, Northeast, South, and North Central on a comma-labeled logarithmic y-axis, colored by region. Regional medians step steadily upward from 2.70 million in the West to 5.50 million in North Central, even though California in the West sits alone at the top above 37 million."
+set.seed(1)
+murders |>
+  mutate(region = fct_reorder(region, population, .fun = median)) |>
+  ggplot(aes(x = region, y = population, color = region)) +
+  geom_boxplot(outlier.shape = NA, show.legend = FALSE) +
+  geom_jitter(width = 0.15, alpha = 0.7, size = 2, show.legend = FALSE) +
+  scale_y_log10(labels = scales::label_comma()) +
+  theme_minimal() +
+  labs(
+    title = "US State Populations by Region in 2010",
+    subtitle = "The West holds the largest state (California, 37.3M) yet the lowest\nregional median (2.70M), below North Central (5.50M) and the South (4.63M)",
+    x = "US Census region (ordered by median population)",
+    y = "Population (log scale)",
+    caption = "Source: dslabs package, US Census Bureau, 2010 (50 states and DC)"
+  )
+```
+
+###
+
+Logarithmic scaling separates sub-million jurisdictions like Wyoming (`563,626`), the District of Columbia (`601,723`), and Vermont (`625,741`) cleanly while keeping California (`37,253,956`) in view, turning cramped boxes into balanced distributions. Ordering regions with `fct_reorder()` in **[forcats](https://forcats.tidyverse.org/)** lets the eye step steadily up the medians from `West` (`2.70M`) to `Northeast` (`3.57M`), `South` (`4.63M`), and `North Central` (`5.50M`).
+
+## Summary
+
+This tutorial covered [Chapter 7: Visualizing data distributions](https://rafalab.dfci.harvard.edu/dsbook-part-1/dataviz/distributions.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how to summarize categorical and numeric variables with frequency tables, empirical cumulative distribution functions, histograms, smoothed densities, and the normal approximation in **tidyverse** and **dslabs**, and how to use quantiles, Q-Q plots, and boxplots to check normality on human heights and US state populations.
+
+For complete layer documentation on the distribution geometries in **ggplot2**, read the official reference pages for [`geom_histogram()`](https://ggplot2.tidyverse.org/reference/geom_histogram.html), [`geom_density()`](https://ggplot2.tidyverse.org/reference/geom_density.html), [`geom_boxplot()`](https://ggplot2.tidyverse.org/reference/geom_boxplot.html), and [`geom_qq()`](https://ggplot2.tidyverse.org/reference/geom_qq.html). For practical guidance on spotting unusual values and comparing subgroup distributions, read [Chapter 10: Exploratory data analysis](https://r4ds.hadley.nz/EDA.html) in *R for Data Science*.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/distributions/blob/main/analysis.qmd
+```
+
+###
+
+Checking the shape of a distribution before reporting an average and standard deviation protects you against skewed tails and data-entry errors alike. When a two-number normal summary falls short, a smoothed density or stratified boxplot communicates almost all the information in the raw vector at a glance.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/distributions/
+```
+
+###
+
+Publishing your rendered page puts your density comparison of student heights alongside your log-scale regional boxplot of US state populations in a single shareable report. In the next chapter, you will build multi-layered **ggplot2** graphics systematically using aesthetic mappings, scales, annotations, and themes.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "distributions")
+```

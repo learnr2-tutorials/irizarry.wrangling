@@ -1,0 +1,1076 @@
+---
+title: "The Tidyverse"
+subtitle: "Refining and summarizing tidy data frames to see female systolic blood pressure overtake male levels after age 60, and using tibbles, conditionals, and functional mapping to compare regional gun murder rates and continent life expectancy."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 4
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(NHANES)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 4: The tidyverse](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/tidyverse.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how to refine, pipe, group, and summarize tidy data frames with **[dplyr](https://dplyr.tidyverse.org/)**, and how to combine tibbles, conditional rules, and functional mapping with **[purrr](https://purrr.tidyverse.org/)** across data from **[dslabs](https://cran.r-project.org/package=dslabs)** and **[NHANES](https://cran.r-project.org/package=NHANES)**.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `tidyverse`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"The Tidyverse"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named tidyverse. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"The Tidyverse\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Once we start more advanced analyses, the preferred unit for data storage is not the vector but the data frame, which greatly facilitates the organization of information. Working with a standard layout called *tidy* data lets **[tidyverse](https://www.tidyverse.org/)** functions use the same tabular format for both inputs and outputs so you can focus on the analysis rather than the storage structure.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **tidyverse**, **dslabs**, and **NHANES**, with `#| message: false` so the startup messages stay out of the rendered page. Install any package you do not have. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, and NHANES, with #| message: false so the startup messages stay out of the rendered page. Install any package you do not have. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(NHANES)
+```
+
+###
+
+Loading **tidyverse** attaches a coordinated collection of packages at once, including **dplyr** for manipulating data frames, **purrr** for working with functions, **[readr](https://readr.tidyverse.org/)** for reading flat files, and **[ggplot2](https://ggplot2.tidyverse.org/)** for graphics. Keeping `#| message: false` on the setup chunk hides attachment and conflict notes from your rendered HTML report.
+
+## Tidy data frames and blood pressure
+
+A data table is in *tidy* format if each row represents one observation and the columns represent the different variables available for each observation. This topic contrasts tidy and wide tables, chains **dplyr** verbs with the native pipe `|>` on US gun murders, and summarizes US health exam records in `NHANES` to see how systolic blood pressure shifts across age decades for women and men.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that filters `gapminder` from **dslabs** to `"South Korea"` and `"Germany"` rows where `fertility` is not missing, keeps the `country`, `year`, and `fertility` columns, converts the table to a tibble, and displays the first 6 rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that filters gapminder from dslabs to \"South Korea\" and \"Germany\" rows where fertility is not missing, keeps the country, year, and fertility columns, converts the table to a tibble, and displays the first 6 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-1-answer
+#| echo: true
+gapminder |>
+  filter(country %in% c("South Korea", "Germany") & !is.na(fertility)) |>
+  select(country, year, fertility) |>
+  as_tibble() |>
+  head(6)
+```
+
+###
+
+This subset is a tidy dataset because each row represents one country-year observation with three variables: `country`, `year`, and `fertility`. In 1960, South Korea's fertility rate of 6.16 children per woman was more than two and a half times Germany's rate of 2.41, and by 1962 South Korea had already begun falling to 5.79 while Germany edged up to 2.47.
+
+### Exercise 2
+
+Replace the code in that chunk so that it reads the raw spreadsheet `"fertility-two-countries-example.csv"` from `system.file("extdata", package = "dslabs")` without column-type messages and keeps `country` along with the year columns from `1960` through `1965`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it reads the raw spreadsheet \"fertility-two-countries-example.csv\" from system.file(\"extdata\", package = \"dslabs\") without column-type messages and keeps country along with the year columns from 1960 through 1965. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-2-answer
+#| echo: true
+file.path(
+  system.file("extdata", package = "dslabs"),
+  "fertility-two-countries-example.csv"
+) |>
+  read_csv(show_col_types = FALSE) |>
+  select(country, `1960`:`1965`)
+```
+
+###
+
+The same fertility numbers appear here, but two differences make this wide table untidy: each row bundles 56 yearly observations together, and the `year` variable is stored in the column headers rather than in its own column. Reshaping wide spreadsheets like this into tidy format is what allows **tidyverse** tools to summarize and plot every year in a single pipeline.
+
+### Exercise 3
+
+Replace the code in that chunk with one unbroken pipe on `murders` that adds `rate` (gun murders per 100,000 residents) and `rank` (ranking `rate` from highest to lowest), keeps jurisdictions in the `"Northeast"` or `"West"` with `rate` below 1, selects `state`, `region`, `rate`, and `rank`, and sorts from lowest to highest `rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with one unbroken pipe on murders that adds rate (gun murders per 100,000 residents) and rank (ranking rate from highest to lowest), keeps jurisdictions in the \"Northeast\" or \"West\" with rate below 1, selects state, region, rate, and rank, and sorts from lowest to highest rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-3-answer
+#| echo: true
+as_tibble(murders) |>
+  mutate(
+    rate = total / population * 100000,
+    rank = rank(-rate)
+  ) |>
+  filter(region %in% c("Northeast", "West") & rate < 1) |>
+  select(state, region, rate, rank) |>
+  arrange(rate)
+```
+
+###
+
+Functions in **dplyr** such as `mutate()`, `filter()`, and `select()` know to look for unquoted variable names inside the data frame sent as the first argument by the pipe `|>`, avoiding intermediate objects. Eight states satisfy both conditions, led by Vermont at 0.320 gun murders per 100,000 residents (`rank` 51) and New Hampshire at 0.380 (`rank` 50).
+
+### Exercise 4
+
+Replace the code in that chunk so that it transforms every numeric column in `murders` with a base-10 logarithm at once and displays the 5 jurisdictions with the highest logged `total`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it transforms every numeric column in murders with a base-10 logarithm at once and displays the 5 jurisdictions with the highest logged total. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-4-answer
+#| echo: true
+as_tibble(murders) |>
+  mutate(across(where(is.numeric), log10)) |>
+  slice_max(total, n = 5)
+```
+
+###
+
+Combining `across()` with the selection helper `where(is.numeric)` applies `log10()` to `population` and `total` together while leaving `state`, `abb`, and `region` unchanged, and helpers such as `starts_with()` or `contains()` work the same way by column name. California sits at 7.57 (`10^7.57`, or 37.3 million residents) and 3.10 (`10^3.10`, or 1,257 gun murders), and `slice_max()` pulls the top 5 rows without sorting the whole table and calling `head()`.
+
+### Exercise 5
+
+Replace the code in that chunk so that it computes each jurisdiction's gun murder `rate` per 100,000 residents and summarizes two numbers side by side: `unweighted_avg` (the simple mean of the 51 state rates) and `us_rate` (total US gun murders divided by total US population, times 100,000). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes each jurisdiction's gun murder rate per 100,000 residents and summarizes two numbers side by side: unweighted_avg (the simple mean of the 51 state rates) and us_rate (total US gun murders divided by total US population, times 100,000). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-5-answer
+#| echo: true
+as_tibble(murders) |>
+  mutate(rate = total / population * 100000) |>
+  summarize(
+    unweighted_avg = mean(rate),
+    us_rate = sum(total) / sum(population) * 100000
+  )
+```
+
+###
+
+The US gun murder rate is not the average of the state murder rates, because `unweighted_avg` (2.78) gives tiny states like Wyoming and Vermont the same weight as California and Texas. Dividing nationwide gun murders by the nationwide population counts larger states proportionally to their size and yields the actual US rate of 3.03 per 100,000.
+
+### Exercise 6
+
+Replace the code in that chunk so that it computes each jurisdiction's gun murder `rate` per 100,000 residents, groups `murders` by `region`, summarizes the minimum, median, and maximum state `rate` in each region, and sorts from highest to lowest median rate. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes each jurisdiction's gun murder rate per 100,000 residents, groups murders by region, summarizes the minimum, median, and maximum state rate in each region, and sorts from highest to lowest median rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-6-answer
+#| echo: true
+murders |>
+  mutate(rate = total / population * 100000) |>
+  group_by(region) |>
+  summarize(
+    min = min(rate),
+    median = median(rate),
+    max = max(rate)
+  ) |>
+  arrange(desc(median))
+```
+
+###
+
+Calling `group_by()` creates a *grouped data frame* that conceptually stacks one table per group, so `summarize()` applies each summary function to the 4 regions separately. The South's median state rate of 3.40 per 100,000 is more than two and a half times the West's median of 1.29, while the District of Columbia pushes the South's maximum to 16.5.
+
+### Exercise 7
+
+Now turn to `NHANES`, a 10,000-person resample from the 2009–2012 US National Health and Nutrition Examination Survey. Replace the code in your working chunk so that it groups `NHANES` by `AgeDecade` and counts total `participants` alongside `with_bp` (the number of participants with a non-missing average systolic blood pressure in `BPSysAve`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-7
+#| echo: false
+learnr2::question(
+  "Now turn to NHANES, a 10,000-person resample from the 2009-2012 US National Health and Nutrition Examination Survey. Replace the code in your working chunk so that it groups NHANES by AgeDecade and counts total participants alongside with_bp (the number of participants with a non-missing average systolic blood pressure in BPSysAve). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-7-answer
+#| echo: true
+NHANES |>
+  group_by(AgeDecade) |>
+  summarize(
+    participants = n(),
+    with_bp = sum(!is.na(BPSysAve))
+  )
+```
+
+###
+
+Inspecting the categories first catches two quirks before they break a filter: every `AgeDecade` string starts with a leading space such as `" 20-29"`, and 333 participants aged 80 and older have `NA` for `AgeDecade`. Only 257 of the 1,391 children in `" 0-9"` have a `BPSysAve` value because mobile examination centers measure blood pressure only starting at age 8.
+
+### Exercise 8
+
+Replace the code in that chunk so that it filters `NHANES` to females (`Gender == "female"`) in `" 20-29"` and summarizes the number of non-missing `BPSysAve` readings (`n`), along with the mean (`avg`), standard deviation (`sd`), minimum (`min`), and maximum (`max`) of `BPSysAve`, ignoring missing values. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it filters NHANES to females (Gender == \"female\") in \" 20-29\" and summarizes the number of non-missing BPSysAve readings (n), along with the mean (avg), standard deviation (sd), minimum (min), and maximum (max) of BPSysAve, ignoring missing values. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-8-answer
+#| echo: true
+as_tibble(NHANES) |>
+  filter(Gender == "female" & AgeDecade == " 20-29") |>
+  summarize(
+    n = sum(!is.na(BPSysAve)),
+    avg = mean(BPSysAve, na.rm = TRUE),
+    sd = sd(BPSysAve, na.rm = TRUE),
+    min = min(BPSysAve, na.rm = TRUE),
+    max = max(BPSysAve, na.rm = TRUE)
+  )
+```
+
+###
+
+Because R's `mean()` and `sd()` return `NA` whenever any entry in the input vector is missing, passing `na.rm = TRUE` is essential on survey exam columns. Across 651 young women with recorded measurements, systolic blood pressure averages about 108 mmHg with a standard deviation of 10.1 mmHg, though individual readings span from 84 to a hypertensive 179 mmHg.
+
+### Exercise 9
+
+Replace the code in that chunk so that for males in `" 40-49"`, it groups by `Race1`, summarizes the count of non-missing readings (`n`), mean (`avg`), and standard deviation (`sd`) of `BPSysAve`, and sorts from lowest to highest `avg`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that for males in \" 40-49\", it groups by Race1, summarizes the count of non-missing readings (n), mean (avg), and standard deviation (sd) of BPSysAve, and sorts from lowest to highest avg. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-9-answer
+#| echo: true
+NHANES |>
+  filter(Gender == "male" & AgeDecade == " 40-49") |>
+  group_by(Race1) |>
+  summarize(
+    n = sum(!is.na(BPSysAve)),
+    avg = mean(BPSysAve, na.rm = TRUE),
+    sd = sd(BPSysAve, na.rm = TRUE)
+  ) |>
+  arrange(avg)
+```
+
+###
+
+Among men in their forties, `White` (`n = 480`) and `Other` (`n = 45`) participants sit lowest near 120 mmHg, `Hispanic` (`n = 41`) and `Mexican` (`n = 80`) men average about 122 mmHg, and `Black` men (`n = 62`) average highest at about 126 mmHg with the widest spread (`sd` 17.1). Notice that sample sizes range more than tenfold from 41 to 480 because `NHANES` reflects national population shares.
+
+### Exercise 10
+
+Replace the code in that chunk so that it drops rows with missing `AgeDecade` or `BPSysAve`, groups by both `AgeDecade` and `Gender`, summarizes `n`, `avg`, `sd`, and the standard error `se` (`sd / sqrt(n)`), and prints all 16 rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it drops rows with missing AgeDecade or BPSysAve, groups by both AgeDecade and Gender, summarizes n, avg, sd, and the standard error se (sd / sqrt(n)), and prints all 16 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-10-answer
+#| echo: true
+NHANES |>
+  filter(!is.na(AgeDecade) & !is.na(BPSysAve)) |>
+  group_by(AgeDecade, Gender) |>
+  summarize(
+    n = n(),
+    avg = mean(BPSysAve),
+    sd = sd(BPSysAve),
+    se = sd / sqrt(n),
+    .groups = "drop"
+  ) |>
+  print(n = 16)
+```
+
+###
+
+Printing all 16 rows exposes a striking sex crossover across adulthood: from `" 10-19"` through `" 50-59"`, men average 4 to 10 mmHg higher than women, peaking at roughly 118 versus 108 mmHg in `" 20-29"`. In `" 60-69"`, both sexes meet near 127 mmHg, and in `" 70+"` women climb to about 134 mmHg while men average about 130 mmHg.
+
+### Exercise 11
+
+Replace the code in that chunk so that it plots mean systolic blood pressure (`avg`) across `AgeDecade`, colored and grouped by `Gender`, using lines, points, and vertical error bars spanning one standard error (`avg - se` to `avg + se`) for all rows with non-missing `AgeDecade` and `BPSysAve`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it plots mean systolic blood pressure (avg) across AgeDecade, colored and grouped by Gender, using lines, points, and vertical error bars spanning one standard error (avg - se to avg + se) for all rows with non-missing AgeDecade and BPSysAve. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-11-answer
+#| echo: true
+#| fig-alt: "Line-and-point plot with standard-error bars of mean systolic blood pressure across eight age decades from 0-9 to 70+, colored by sex. The male curve jumps well above the female curve in the teens and twenties, stays higher through ages 50-59, meets the female curve at 60-69, and drops below the female curve at 70+."
+NHANES |>
+  filter(!is.na(AgeDecade) & !is.na(BPSysAve)) |>
+  group_by(AgeDecade, Gender) |>
+  summarize(
+    avg = mean(BPSysAve),
+    se = sd(BPSysAve) / sqrt(n()),
+    .groups = "drop"
+  ) |>
+  ggplot(aes(x = AgeDecade, y = avg, color = Gender, group = Gender)) +
+  geom_line() +
+  geom_point() +
+  geom_errorbar(aes(ymin = avg - se, ymax = avg + se), width = 0.15)
+```
+
+###
+
+The standard-error bars are tiny from `" 10-19"` through `" 50-59"` (around 0.4 to 0.7 mmHg), confirming that the male-above-female gap in young and middle adulthood and the female crossover after age 60 are far larger than sampling noise. Raw variable names (`AgeDecade`, `avg`), lowercase legend labels (`female`, `male`), and the leading spaces in the x-axis labels still need cleanup before publication.
+
+### Exercise 12
+
+Improve the plot. Trim the leading spaces from the `AgeDecade` labels, title-case the `Gender` labels in the legend, and apply a minimal theme. Add a title, human-readable axis and legend labels with units (`mmHg`), a subtitle stating the crossover takeaway, and a caption naming the source, years, and sample size (`n = 8,230`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Trim the leading spaces from the AgeDecade labels, title-case the Gender labels in the legend, and apply a minimal theme. Add a title, human-readable axis and legend labels with units (mmHg), a subtitle stating the crossover takeaway, and a caption naming the source, years, and sample size (n = 8,230). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-12-answer
+#| echo: true
+#| fig-alt: "Polished line-and-point plot with +/- 1 standard-error bars showing mean systolic blood pressure in mmHg across eight age decades from 0-9 to 70+ for Female and Male US participants. Male mean systolic pressure runs up to 10 mmHg higher from ages 10-19 through 50-59, converges with female pressure at 127 mmHg in ages 60-69, and sits below female pressure at 70+ (130 vs. 134 mmHg)."
+NHANES |>
+  filter(!is.na(AgeDecade) & !is.na(BPSysAve)) |>
+  mutate(
+    AgeDecade = fct_relabel(AgeDecade, str_trim),
+    Gender = str_to_title(Gender)
+  ) |>
+  group_by(AgeDecade, Gender) |>
+  summarize(
+    avg = mean(BPSysAve),
+    se = sd(BPSysAve) / sqrt(n()),
+    .groups = "drop"
+  ) |>
+  ggplot(aes(x = AgeDecade, y = avg, color = Gender, group = Gender)) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 2.2) +
+  geom_errorbar(aes(ymin = avg - se, ymax = avg + se), width = 0.15) +
+  theme_minimal() +
+  labs(
+    title = "Mean Systolic Blood Pressure by Age Decade and Sex",
+    subtitle = "Men average up to 10 mmHg higher from ages 10 to 59,\nwhile women catch up in their 60s and surpass men after age 70",
+    x = "Age group (years)",
+    y = "Mean systolic blood pressure (mmHg)",
+    color = "Sex",
+    caption = "Source: NHANES package, US National Center for Health Statistics, 2009-2012 (n = 8,230, bars show +/- 1 SE)"
+  )
+```
+
+###
+
+Relabeling factor levels with `fct_relabel()` from **[forcats](https://forcats.tidyverse.org/)** and `str_trim()` from **[stringr](https://stringr.tidyverse.org/)** strips the leading spaces while keeping the eight age decades in chronological order. Stating `n = 8,230` in the caption lets readers see immediately that 1,770 of the 10,000 `NHANES` rows lacked an age decade or blood pressure exam.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Plot systolic blood pressure by age decade and sex
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: tidy-data-frames-and-blood-pressure-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Plot systolic blood pressure by age decade and sex In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c4a1e2 (HEAD -> main, origin/main) Plot systolic blood pressure by age decade and sex
+4f8b2d1 Load tidyverse, dslabs, and NHANES
+1a5c8e4 Initial commit
+```
+
+###
+
+Saving each finished chart in Git records a clean checkpoint before you move on to a new dataset and chunk. Your `analysis.qmd` now holds the setup chunk and one self-contained pipeline that turns raw `NHANES` records into a finished figure.
+
+## Tibbles, conditionals, and continent life expectancy
+
+Tibbles are the modern data frame format preferred across **tidyverse** packages, pairing predictable subsetting with grouped metadata and list-column support. This topic contrasts tibbles with base R data frames, classifies US gun murder rates with `case_when()` and `between()`, and uses `map_df()` from **purrr** to trace how life expectancy evolved across continents in `gapminder` from 1960 to 2015.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that prints the `class()` of three expressions on separate lines: `murders[, 4]`, `as_tibble(murders)[, 4]`, and `as_tibble(murders)$population`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that prints the class() of three expressions on separate lines: murders[, 4], as_tibble(murders)[, 4], and as_tibble(murders)$population. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-1-answer
+#| echo: true
+class(murders[, 4])
+class(as_tibble(murders)[, 4])
+class(as_tibble(murders)$population)
+```
+
+###
+
+Subsetting one column of a base `data.frame` with `[, 4]` drops the table wrapper and returns a `"numeric"` vector, whereas subsetting a tibble with `[, 4]` consistently returns a `"tbl_df"` data frame, which prevents downstream **tidyverse** functions from failing. When you actually want a column vector from a tibble, use `$` or `pull()`, and note that tibbles also warn if you access a nonexistent column like `Population` instead of silently returning `NULL`.
+
+### Exercise 2
+
+Replace the code in that chunk so that it uses `murders` and a pipe with `pull()` to compute the geometric mean of state populations (`exp(mean(log(x)))`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it uses murders and a pipe with pull() to compute the geometric mean of state populations (exp(mean(log(x)))). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-2-answer
+#| echo: true
+murders |>
+  pull(population) |>
+  log() |>
+  mean() |>
+  exp()
+```
+
+###
+
+Because **dplyr** verbs like `summarize()` always return data frames, `pull()` is the bridge that extracts a numeric column so vector functions like `log()`, `mean()`, and `exp()` can continue the pipe. The geometric mean of 3,675,209 residents sits much closer to the median state population (4.34 million) than the arithmetic mean (6.08 million), and whenever a piped value must go to a non-first named argument you can use the `_` placeholder, as in `2 |> log(8, base = _)`.
+
+### Exercise 3
+
+Replace the code in that chunk so that it classifies each jurisdiction in `murders` into one of four `group` categories — `"New England"` (`"ME"`, `"NH"`, `"VT"`, `"MA"`, `"RI"`, `"CT"`), `"West Coast"` (`"WA"`, `"OR"`, `"CA"`), `"South"` (where `region == "South"`), and `"Other"` for all remaining states — and summarizes the number of jurisdictions (`states`), total `population`, total gun `murders`, and overall gun murder `rate` per 100,000 residents in each group, sorted from highest to lowest `rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it classifies each jurisdiction in murders into one of four group categories -- \"New England\" (\"ME\", \"NH\", \"VT\", \"MA\", \"RI\", \"CT\"), \"West Coast\" (\"WA\", \"OR\", \"CA\"), \"South\" (where region == \"South\"), and \"Other\" for all remaining states -- and summarizes the number of jurisdictions (states), total population, total gun murders, and overall gun murder rate per 100,000 residents in each group, sorted from highest to lowest rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-3-answer
+#| echo: true
+as_tibble(murders) |>
+  mutate(
+    group = case_when(
+      abb %in% c("ME", "NH", "VT", "MA", "RI", "CT") ~ "New England",
+      abb %in% c("WA", "OR", "CA") ~ "West Coast",
+      region == "South" ~ "South",
+      .default = "Other"
+    )
+  ) |>
+  group_by(group) |>
+  summarize(
+    states = n(),
+    population = sum(population),
+    murders = sum(total),
+    rate = murders / population * 100000
+  ) |>
+  arrange(desc(rate))
+```
+
+###
+
+Whereas `ifelse()` outputs only two branches, `case_when()` vectorizes multi-way conditional logic cleanly from top to bottom. Across 6 states and 14.4 million residents, New England's gun murder rate of 1.72 per 100,000 is less than half the South's rate of 3.63 and over a full murder per 100,000 below the West Coast's 2.90.
+
+### Exercise 4
+
+Replace the code in that chunk so that it adds `rate` per 100,000 residents to `murders`, keeps only jurisdictions whose `rate` falls inclusively between 1 and 2, selects `state`, `region`, and `rate`, and sorts from lowest to highest `rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it adds rate per 100,000 residents to murders, keeps only jurisdictions whose rate falls inclusively between 1 and 2, selects state, region, and rate, and sorts from lowest to highest rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-4-answer
+#| echo: true
+as_tibble(murders) |>
+  mutate(rate = total / population * 100000) |>
+  filter(between(rate, 1, 2)) |>
+  select(state, region, rate) |>
+  arrange(rate)
+```
+
+###
+
+Checking whether values fall inside a closed interval is so frequent in exploratory work that **dplyr** provides `between(x, a, b)` as a concise equivalent of `x >= a & x <= b`. Only 8 jurisdictions sit in this moderate band from 1 to 2 gun murders per 100,000, including just one Southern state, West Virginia at 1.46, alongside Massachusetts at 1.80.
+
+### Exercise 5
+
+Now turn to `gapminder` from **dslabs** to examine life expectancy across the world. Replace the code in your working chunk so that it summarizes `gapminder` in one row with total `rows`, distinct `countries`, `first_year`, `last_year`, missing `life_expectancy` count (`na_life_exp`), and missing `population` count (`na_pop`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-5
+#| echo: false
+learnr2::question(
+  "Now turn to gapminder from dslabs to examine life expectancy across the world. Replace the code in your working chunk so that it summarizes gapminder in one row with total rows, distinct countries, first_year, last_year, missing life_expectancy count (na_life_exp), and missing population count (na_pop). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-5-answer
+#| echo: true
+as_tibble(gapminder) |>
+  summarize(
+    rows = n(),
+    countries = n_distinct(country),
+    first_year = min(year),
+    last_year = max(year),
+    na_life_exp = sum(is.na(life_expectancy)),
+    na_pop = sum(is.na(population))
+  )
+```
+
+###
+
+The `gapminder` dataset tracks 185 countries across 57 years from 1960 to 2016 (`185 * 57 = 10,545` rows) with zero missing `life_expectancy` values. Seeing `na_pop` equal to 185 — the exact number of countries — is a strong clue that population figures are missing for one entire year.
+
+### Exercise 6
+
+Replace the code in that chunk so that it keeps `gapminder` rows with `year` inclusively between 2013 and 2016, groups by `year`, and counts total `countries` alongside `missing_pop` (the number of missing `population` values). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it keeps gapminder rows with year inclusively between 2013 and 2016, groups by year, and counts total countries alongside missing_pop (the number of missing population values). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-6-answer
+#| echo: true
+gapminder |>
+  filter(between(year, 2013, 2016)) |>
+  group_by(year) |>
+  summarize(
+    countries = n(),
+    missing_pop = sum(is.na(population))
+  )
+```
+
+###
+
+Every country has a recorded `population` from 1960 through 2015, and all 185 countries are missing `population` in 2016. Checking missingness by year prevents a silent `NA` surprise when computing population-weighted averages across time.
+
+### Exercise 7
+
+Replace the code in that chunk so that it defines a helper function `year_summary(yr)` returning a one-row tibble for a given `year` in `gapminder` with `year`, `world_pop_bn` (world population in billions), `weighted_le` (population-weighted world life expectancy), and `median_le` (median country life expectancy), then applies `year_summary()` across `c(1960, 1970, 1980, 1990, 2000, 2010, 2015)` into a single tibble with **purrr**. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it defines a helper function year_summary(yr) returning a one-row tibble for a given year in gapminder with year, world_pop_bn (world population in billions), weighted_le (population-weighted world life expectancy), and median_le (median country life expectancy), then applies year_summary() across c(1960, 1970, 1980, 1990, 2000, 2010, 2015) into a single tibble with purrr. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-7-answer
+#| echo: true
+year_summary <- function(yr) {
+  gapminder |>
+    filter(year == yr) |>
+    summarize(
+      year = yr,
+      world_pop_bn = sum(population) / 1e9,
+      weighted_le = sum(life_expectancy * population) / sum(population),
+      median_le = median(life_expectancy)
+    ) |>
+    as_tibble()
+}
+
+map_df(c(1960, 1970, 1980, 1990, 2000, 2010, 2015), year_summary)
+```
+
+###
+
+Unlike base R's `sapply()`, which can unexpectedly change output types, **purrr** functions guarantee their return class: `map()` always returns a list, `map_dbl()` always returns a numeric vector, and `map_df()` always binds named outputs into a tibble. As world population more than doubled from 2.96 billion to 7.19 billion, population-weighted life expectancy rose from 50.3 to 72.2 years, with an extraordinary 9.4-year surge during the 1960s alone.
+
+### Exercise 8
+
+Replace the code in that chunk so that it filters `gapminder` to `1960` and `2015`, groups by `continent` and `year`, and summarizes `countries`, `median_le`, and `weighted_le` (population-weighted life expectancy) to see what drove that 1960s surge. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it filters gapminder to 1960 and 2015, groups by continent and year, and summarizes countries, median_le, and weighted_le (population-weighted life expectancy) to see what drove that 1960s surge. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-8-answer
+#| echo: true
+gapminder |>
+  filter(year %in% c(1960, 2015)) |>
+  group_by(continent, year) |>
+  summarize(
+    countries = n(),
+    median_le = median(life_expectancy),
+    weighted_le = sum(life_expectancy * population) / sum(population),
+    .groups = "drop"
+  )
+```
+
+###
+
+In 1960, Asia's population-weighted life expectancy was just 41.0 years — 12.3 years below its country median of 53.3 and lower even than Africa's 43.2 — because China's 644 million residents had a life expectancy of 30.5 years during the Great Leap Forward famine. By 2015, Asia's weighted life expectancy had climbed 31.3 years to 72.3, whereas Oceania shows the opposite weighting gap (77.0 weighted vs. 70.2 median) because populous Australia and New Zealand outlive smaller Pacific islands.
+
+### Exercise 9
+
+Replace the code in that chunk so that it computes each country's change in `life_expectancy` from `1990` to `2000`, classifies that decade change into `"Fell 5+ years"`, `"Fell 0 to 5 years"`, or `"Rose or unchanged"`, and counts countries by `continent` and category. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes each country's change in life_expectancy from 1990 to 2000, classifies that decade change into \"Fell 5+ years\", \"Fell 0 to 5 years\", or \"Rose or unchanged\", and counts countries by continent and category. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-9-answer
+#| echo: true
+gapminder |>
+  filter(year %in% c(1990, 2000)) |>
+  group_by(continent, country) |>
+  summarize(
+    change = life_expectancy[year == 2000] - life_expectancy[year == 1990],
+    .groups = "drop"
+  ) |>
+  mutate(
+    direction = case_when(
+      change <= -5 ~ "Fell 5+ years",
+      change < 0 ~ "Fell 0 to 5 years",
+      .default = "Rose or unchanged"
+    )
+  ) |>
+  count(continent, direction)
+```
+
+###
+
+Nearly half of Africa's countries — 24 out of 51 — lost life expectancy between 1990 and 2000 during the HIV/AIDS epidemic, including 9 countries that plunged by 5 years or more, a severe drop seen on no other continent. Five European countries also experienced smaller 0-to-5-year declines following the 1991 dissolution of the Soviet Union.
+
+### Exercise 10
+
+Replace the code in that chunk with a line plot of annual population-weighted life expectancy (`weighted_le`) against `year` from 1960 to 2015 (dropping rows with missing `population`), colored by `continent`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a line plot of annual population-weighted life expectancy (weighted_le) against year from 1960 to 2015 (dropping rows with missing population), colored by continent. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-10-answer
+#| echo: true
+#| fig-alt: "Line chart of population-weighted life expectancy from 1960 to 2015 across five continents. Asia starts lowest at 41 years in 1960, leaps past 50 by 1963, and climbs past 72 by 2015. Africa rises from 43 to 57 by 1990, flattens across the 1990s with a slight dip in 1994, and rebounds to 64 by 2015, while Europe, Oceania, and the Americas converge near 77 to 78 years."
+gapminder |>
+  filter(!is.na(population)) |>
+  group_by(continent, year) |>
+  summarize(
+    weighted_le = sum(life_expectancy * population) / sum(population),
+    .groups = "drop"
+  ) |>
+  ggplot(aes(x = year, y = weighted_le, color = continent)) +
+  geom_line()
+```
+
+###
+
+Plotting all 56 annual points per continent brings both discoveries to life: Asia rockets out of last place between 1960 and 1963 as China recovers from famine, while Africa's curve plateaus across the entire 1990s (with a visible 1994 notch during the Rwandan genocide) before rising steeply after 2000. In the default legend, however, alphabetical order (`Africa` at top, `Oceania` at bottom) runs upside down relative to where the five lines finish on the right.
+
+### Exercise 11
+
+Improve the plot. Reorder `continent` so the legend matches the top-to-bottom order of the lines in 2015, thicken the lines slightly, and apply a minimal theme. Add a title, human-readable axis and legend labels with units (`years`), a subtitle stating the main takeaway for Asia and Africa, and a caption naming the source, year span, and country count. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Reorder continent so the legend matches the top-to-bottom order of the lines in 2015, thicken the lines slightly, and apply a minimal theme. Add a title, human-readable axis and legend labels with units (years), a subtitle stating the main takeaway for Asia and Africa, and a caption naming the source, year span, and country count. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: tibbles-conditionals-and-continent-life-expectancy-11-answer
+#| echo: true
+#| fig-alt: "Polished line chart of population-weighted life expectancy at birth in years from 1960 to 2015 across Europe, Oceania, Americas, Asia, and Africa, with the legend ordered from highest to lowest 2015 level. Europe, Oceania, and the Americas converge near 77 to 78 years, Asia climbs more than 31 years from 41.0 in 1960 to 72.3 in 2015, and Africa stalls near 57 years across the 1990s before rising to 64.3 in 2015."
+gapminder |>
+  filter(!is.na(population)) |>
+  group_by(continent, year) |>
+  summarize(
+    weighted_le = sum(life_expectancy * population) / sum(population),
+    .groups = "drop"
+  ) |>
+  mutate(continent = fct_reorder2(continent, year, weighted_le)) |>
+  ggplot(aes(x = year, y = weighted_le, color = continent)) +
+  geom_line(linewidth = 0.9) +
+  theme_minimal() +
+  labs(
+    title = "Population-Weighted Life Expectancy by Continent, 1960-2015",
+    subtitle = "Asia climbed more than 31 years from last place in 1960,\nwhile Africa stalled in the 1990s before rebounding after 2000",
+    x = "Year",
+    y = "Life expectancy at birth (years)",
+    color = "Continent",
+    caption = "Source: dslabs package, Gapminder Foundation, 1960-2015 (185 countries)"
+  )
+```
+
+###
+
+Ordering the factor with `fct_reorder2()` from **forcats** aligns the legend (`Europe`, `Oceania`, `Americas`, `Asia`, `Africa`) with the exact vertical order of the curves at `year = 2015`, so readers can match colors to continents without scanning back and forth. Weighting by `population` inside `summarize()` ensures every person in the 185 countries counts equally rather than treating tiny island nations and billion-person countries as equivalent.
+
+## Summary
+
+This tutorial covered [Chapter 4: The tidyverse](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/tidyverse.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how to refine, pipe, group, and summarize tidy data frames with **dplyr**, and how to combine tibbles, conditional rules, and functional mapping with **purrr** across data from **dslabs** and **NHANES**.
+
+For a complete overview of row, column, and grouping verbs, read the [Introduction to dplyr](https://dplyr.tidyverse.org/articles/dplyr.html) article on the **dplyr** documentation site. To practice typed iteration and list-column workflows in greater depth, explore Jenny Bryan's [purrr tutorial](https://jennybc.github.io/purrr-tutorial/), cited in the chapter.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/tidyverse/blob/main/analysis.qmd
+```
+
+###
+
+For consistency, **dplyr** manipulation verbs (`select()`, `filter()`, `mutate()`, and `arrange()`) preserve the class of their input, whereas `group_by()`, `summarize()`, and `map_df()` always return tibbles. Keeping tidy tables in every pipeline stage lets you move smoothly from raw observations to grouped summaries and **ggplot2** figures.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/tidyverse/
+```
+
+###
+
+While **dplyr** and tibbles prioritize readability and consistent output types across **tidyverse** workflows, packages such as **[data.table](https://rdatatable.gitlab.io/data.table/)** offer an alternative syntax optimized for speed and memory on very large tables, which the next chapter explores.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "tidyverse")
+```

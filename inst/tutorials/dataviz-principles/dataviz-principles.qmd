@@ -1,0 +1,1175 @@
+---
+title: "Data Visualization Principles"
+subtitle: "Showing the data and ordering categories on student heights and US gun murders, and using log scales, Bland-Altman difference plots, and color-blind-safe palettes on global life expectancy."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 9
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(ggrepel)
+library(RColorBrewer)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 9: Data visualization principles](https://rafalab.dfci.harvard.edu/dsbook-part-1/dataviz/dataviz-principles.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how to encode quantities with honest visual cues, include zero when bar length encodes magnitude, order categories meaningfully, and show full distributions on student heights and US gun murders, and how to combine logarithmic scales, adjacent comparisons, Bland-Altman difference plots, and color-blind-friendly palettes on global income and life expectancy.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `dataviz-principles`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Data Visualization Principles"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named dataviz-principles. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Data Visualization Principles\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+The principles of effective data visualization come from research on how humans detect patterns and make visual comparisons, favoring designs that fit how our brains process visual information. An exploratory plot made for yourself will often differ from a polished chart intended to communicate a finding to a general audience.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[dslabs](https://cran.r-project.org/package=dslabs)**, **[ggrepel](https://ggrepel.slowkow.com/)**, and **[RColorBrewer](https://cran.r-project.org/package=RColorBrewer)**, with `#| message: false` so the startup messages stay out of the rendered page. Install any package you do not have. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, ggrepel, and RColorBrewer, with #| message: false so the startup messages stay out of the rendered page. Install any package you do not have. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(ggrepel)
+library(RColorBrewer)
+```
+
+###
+
+Visual cues available for encoding quantities include position, aligned lengths, angles, area, brightness, and color hue. Perception studies show that humans are much better at judging linear position and aligned lengths than quantifying angles in pie charts or areas in donut charts.
+
+## Showing the data and ordering categories
+
+Summary bars that hide individual observations or leave categories in alphabetical order routinely obscure the patterns that matter most. This topic uses `heights` and `murders` from **dslabs** to test when axes should include zero, how jittering and shared axes expose distributions, and how ordering categories and showing the data overturn a misleading regional ranking of US gun murder rates.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that converts `heights` to a tibble and summarizes each `sex` by its student count, mean height, standard deviation, minimum height, and maximum height. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that converts heights to a tibble and summarizes each sex by its student count, mean height, standard deviation, minimum height, and maximum height. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-1-answer
+#| echo: true
+as_tibble(heights) |>
+  summarize(
+    students = n(),
+    mean_height = mean(height),
+    sd_height = sd(height),
+    min_height = min(height),
+    max_height = max(height),
+    .by = sex
+  )
+```
+
+###
+
+Summarizing with **[dplyr](https://dplyr.tidyverse.org/)** shows 812 male students averaging 69.3 inches and 238 female students averaging 64.9 inches, yet both groups span nearly 30 inches from 50 to 82.7 inches. A classic Excel dynamite plot that shows only means and standard-error antennae starting at zero gives almost no information about that range or how broadly male and female heights overlap.
+
+### Exercise 2
+
+Replace the code in that chunk with a bar chart of mean `height` for each `sex`, zooming the visible y-axis window to run from 60 to 72 inches without dropping the bars. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a bar chart of mean height for each sex, zooming the visible y-axis window to run from 60 to 72 inches without dropping the bars. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-2-answer
+#| echo: true
+#| fig-alt: "Bar chart of mean height by sex with the y-axis zoomed from 60 to 72 inches. The Male bar reaches 69.3 inches and appears nearly twice as tall as the Female bar at 64.9 inches because the baseline starts at 60 instead of zero."
+heights |>
+  summarize(mean_height = mean(height), .by = sex) |>
+  ggplot(aes(x = sex, y = mean_height)) +
+  geom_col(width = 0.5) +
+  coord_cartesian(ylim = c(60, 72))
+```
+
+###
+
+When using bar length as a visual cue in **[ggplot2](https://ggplot2.tidyverse.org/)**, it is misinformative not to start the bars at zero because bar length implies proportionality to the quantity displayed. Cutting the baseline at 60 inches makes a 6.7% height difference (69.3 versus 64.9 inches) look like a nearly twofold gap, a distortion often seen in partisan media graphics alongside **[ggthemes](https://jrnold.github.io/ggthemes/)** Excel-style charts.
+
+### Exercise 3
+
+Replace the code in that chunk with a plot of all 1,050 individual heights by `sex`, setting the random seed to `1` and using semi-transparent points with a slight horizontal jitter so overlapping values separate. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a plot of all 1,050 individual heights by sex, setting the random seed to 1 and using semi-transparent points with a slight horizontal jitter so overlapping values separate. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-3-answer
+#| echo: true
+#| fig-alt: "Jittered point plot of 1,050 student heights in inches by sex, spanning roughly 50 to 83 inches on the y-axis. Male points cluster around 69 inches and female points around 65 inches with broad overlap, and dark horizontal bands appear at whole-inch values."
+set.seed(1)
+heights |>
+  ggplot(aes(x = sex, y = height)) +
+  geom_jitter(width = 0.1, alpha = 0.2)
+```
+
+###
+
+When encoding values by position rather than bar length, excluding zero is appropriate because empty space between 0 and 50 inches adds no information and makes within-group variability harder to see. Horizontal jitter and alpha blending follow the show-the-data principle and expose dark horizontal bands at integer values, where 78.4% of students rounded their reported height to a whole inch.
+
+### Exercise 4
+
+Replace the code in that chunk with 1-inch density histograms of `height` faceted side by side by `sex`, letting each panel choose its own x-axis scale independently. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with 1-inch density histograms of height faceted side by side by sex, letting each panel choose its own x-axis scale independently. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-4-answer
+#| echo: true
+#| fig-alt: "Two side-by-side density histograms of height with 1-inch bins for Female and Male students, each with its own x-axis range. Both bell-shaped curves appear centered in the middle of their panels, hiding the higher range of values on the Male x-axis."
+heights |>
+  ggplot(aes(x = height, y = after_stat(density))) +
+  geom_histogram(binwidth = 1, color = "white") +
+  facet_wrap(~ sex, scales = "free_x")
+```
+
+###
+
+From this plot it is not immediately obvious that men are taller than women on average, because both curves sit in the center of their panels and only a close look at the x-axis ticks shows a higher range on the right. Keeping axes the same across panels is essential whenever viewers compare distributions across groups.
+
+### Exercise 5
+
+Fix that comparison by sharing a common x-axis across both panels and stacking the `sex` panels vertically, one above the other. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-5
+#| echo: false
+learnr2::question(
+  "Fix that comparison by sharing a common x-axis across both panels and stacking the sex panels vertically, one above the other. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-5-answer
+#| echo: true
+#| fig-alt: "Two vertically stacked density histograms of height with 1-inch bins sharing a common x-axis from 50 to over 80 inches. The Male histogram in the bottom panel sits clearly shifted about 4.4 inches to the right of the Female histogram in the top panel."
+heights |>
+  ggplot(aes(x = height, y = after_stat(density))) +
+  geom_histogram(binwidth = 1, color = "white") +
+  facet_grid(sex ~ .)
+```
+
+###
+
+In histograms, increases or decreases in height appear as horizontal shifts to the right or left. Stacking the panels vertically on a fixed x-axis aligns those horizontal changes directly, making the 4.4-inch upward shift for men immediate at a glance.
+
+### Exercise 6
+
+Now examine how category order affects bar charts using `murders`. Replace the code in that chunk with a horizontal bar chart of 2010 gun murder rates per 100,000 residents across all 51 jurisdictions, leaving `state` in its default alphabetical order and shrinking the y-axis text slightly so all 51 names fit. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-6
+#| echo: false
+learnr2::question(
+  "Now examine how category order affects bar charts using murders. Replace the code in that chunk with a horizontal bar chart of 2010 gun murder rates per 100,000 residents across all 51 jurisdictions, leaving state in its default alphabetical order and shrinking the y-axis text slightly so all 51 names fit. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-6-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of gun murder rates per 100,000 residents for 51 US jurisdictions ordered alphabetically from Wyoming at the top to Alabama at the bottom. Long bars such as District of Columbia past 16 and Louisiana near 8 sit scattered among short bars below 1."
+murders |>
+  mutate(rate = total / population * 100000) |>
+  ggplot(aes(x = rate, y = state)) +
+  geom_col() +
+  theme(axis.text.y = element_text(size = 6))
+```
+
+###
+
+When an axis displays character categories, **ggplot2** orders them alphabetically by default. Alphabetical order has nothing to do with gun violence, forcing viewers to scan up and down 51 bars to spot which states have the highest and lowest rates.
+
+### Exercise 7
+
+Reorder the 51 jurisdictions by their gun murder rate so the horizontal bars progress smoothly from the lowest rate at the bottom to the highest rate at the top. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-7
+#| echo: false
+learnr2::question(
+  "Reorder the 51 jurisdictions by their gun murder rate so the horizontal bars progress smoothly from the lowest rate at the bottom to the highest rate at the top. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-7-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of gun murder rates per 100,000 residents for 51 US jurisdictions ordered from Vermont near 0.3 at the bottom to Louisiana near 7.7 and District of Columbia at 16.5 at the top."
+murders |>
+  mutate(
+    rate = total / population * 100000,
+    state = reorder(state, rate)
+  ) |>
+  ggplot(aes(x = rate, y = state)) +
+  geom_col() +
+  theme(axis.text.y = element_text(size = 6))
+```
+
+###
+
+Ordering categories by a meaningful value immediately places Vermont and New Hampshire at the bottom and Louisiana and the District of Columbia at the top. Using aligned bar lengths from zero also avoids the distortion of circle charts that scale radius instead of area, which squares a 2.6-fold ratio into 6.5 and a 5.8-fold ratio into 34.1.
+
+### Exercise 8
+
+Suppose someone summarizes gun murder rates by US region to decide where to move. Replace the code in that chunk so that it computes each jurisdiction's gun murder `rate` per 100,000 residents and summarizes `murders` by `region` with the count of jurisdictions and the mean, median, minimum, and maximum `rate`, sorted from lowest to highest mean `rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-8
+#| echo: false
+learnr2::question(
+  "Suppose someone summarizes gun murder rates by US region to decide where to move. Replace the code in that chunk so that it computes each jurisdiction's gun murder rate per 100,000 residents and summarizes murders by region with the count of jurisdictions and the mean, median, minimum, and maximum rate, sorted from lowest to highest mean rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-8-answer
+#| echo: true
+as_tibble(murders) |>
+  mutate(rate = total / population * 100000) |>
+  summarize(
+    jurisdictions = n(),
+    mean_rate = mean(rate),
+    median_rate = median(rate),
+    min_rate = min(rate),
+    max_rate = max(rate),
+    .by = region
+  ) |>
+  arrange(mean_rate)
+```
+
+###
+
+A bar chart of regional averages alone would make the West look safest at 1.83 per 100,000, just ahead of the Northeast at 1.85. Yet the range columns reveal huge within-region variability: the highest-rate state in the West (3.63) has more than double the rate of the safest state in the South (1.46), and the Northeast reaches lower still (0.320).
+
+### Exercise 9
+
+Replace the code in that chunk so that it computes gun murder `rate` per 100,000 residents rounded to one decimal place, sorts from lowest to highest rate, keeps the five lowest-rate and five highest-rate jurisdictions, and displays `state`, `region`, `population`, `total`, and `rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it computes gun murder rate per 100,000 residents rounded to one decimal place, sorts from lowest to highest rate, keeps the five lowest-rate and five highest-rate jurisdictions, and displays state, region, population, total, and rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-9-answer
+#| echo: true
+as_tibble(murders) |>
+  mutate(rate = round(total / population * 100000, 1)) |>
+  arrange(rate) |>
+  filter(row_number() <= 5 | row_number() > n() - 5) |>
+  select(state, region, population, total, rate)
+```
+
+###
+
+By default, R prints up to seven significant digits, which adds visual clutter that obscures the message of a table. Rounding to one decimal place makes it effortless to see that Vermont (0.3) and New Hampshire (0.4) in the Northeast are safer than Hawaii (0.5) and every other Western state, while the District of Columbia (16.5) sits more than twice as high as Louisiana (7.7).
+
+### Exercise 10
+
+Replace the code in that chunk with boxplots of unrounded gun murder `rate` across `region` ordered by median rate, overlaid with semi-transparent horizontally jittered points after setting the random seed to `1`, and suppressing duplicate boxplot outlier dots. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with boxplots of unrounded gun murder rate across region ordered by median rate, overlaid with semi-transparent horizontally jittered points after setting the random seed to 1, and suppressing duplicate boxplot outlier dots. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-10-answer
+#| echo: true
+#| fig-alt: "Boxplots and jittered points of gun murder rates per 100,000 residents across four US regions ordered by median rate from West to Northeast, North Central, and South. State points overlap across all four boxes below 4, while one point in the South sits alone near 16.5."
+set.seed(1)
+murders |>
+  mutate(
+    rate = total / population * 100000,
+    region = reorder(region, rate, FUN = median)
+  ) |>
+  ggplot(aes(x = region, y = rate)) +
+  geom_boxplot(outlier.shape = NA) +
+  geom_jitter(width = 0.12, alpha = 0.5)
+```
+
+###
+
+Because vertical boxplots move up and down with changes in rate, aligning them horizontally side by side eases comparisons of the regional medians from the West (1.29) to the South (3.40). Overlaying all 51 points shows both the broad overlap below 4 per 100,000 and the single urban outlier at 16.5 in the South.
+
+### Exercise 11
+
+Improve the plot. Color the boxplots and points by `region` using the color-blind-friendly `"Dark2"` palette without a redundant legend, and add repelled text labels for jurisdictions with rates above 5 per 100,000 residents. Add a title, human-readable axis labels, a subtitle stating the main takeaway, and a caption naming the source and year. Give the plot a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Color the boxplots and points by region using the color-blind-friendly \"Dark2\" palette without a redundant legend, and add repelled text labels for jurisdictions with rates above 5 per 100,000 residents. Add a title, human-readable axis labels, a subtitle stating the main takeaway, and a caption naming the source and year. Give the plot a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-11-answer
+#| echo: true
+#| fig-alt: "Boxplots and jittered points of 2010 US gun murder rates per 100,000 residents across West, Northeast, North Central, and South, colored with the Dark2 palette and labeled for rates above 5. The South has the highest median rate and a 16.5 outlier in District of Columbia alongside Louisiana at 7.7 and Maryland at 5.1, Missouri reaches 5.4 in North Central, and state rates overlap broadly across regions."
+set.seed(1)
+murders |>
+  mutate(
+    rate = total / population * 100000,
+    region = reorder(region, rate, FUN = median)
+  ) |>
+  ggplot(aes(x = region, y = rate, color = region)) +
+  geom_boxplot(outlier.shape = NA, show.legend = FALSE) +
+  geom_jitter(width = 0.12, alpha = 0.6, size = 2, show.legend = FALSE) +
+  geom_text_repel(
+    data = ~ filter(.x, rate > 5),
+    aes(label = state),
+    size = 3.2,
+    show.legend = FALSE,
+    seed = 1
+  ) +
+  scale_color_brewer(palette = "Dark2") +
+  theme_minimal() +
+  labs(
+    title = "US Gun Murder Rates by Region in 2010",
+    subtitle = "The South has the highest median rate and a 16.5 outlier in DC,\nwhile state rates overlap broadly and the safest states sit in the Northeast",
+    x = "Region (ordered by median rate)",
+    y = "Gun murders per 100,000 residents",
+    caption = "Source: dslabs package, FBI Uniform Crime Reports, 2010 (50 states and DC)"
+  )
+```
+
+###
+
+Labeling the four jurisdictions above 5 per 100,000 with **ggrepel** names the District of Columbia (16.5), Louisiana (7.74), Missouri (5.36), and Maryland (5.07) right next to their points without text collisions. Combining ordered medians, raw data points, and direct outlier labels communicates far more than any bar chart of regional means.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Plot US gun murder rates by region
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: showing-the-data-and-ordering-categories-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Plot US gun murder rates by region In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c4a1e7 (HEAD -> main, origin/main) Plot US gun murder rates by region
+4f8b2d0 Load visualization packages
+1a3e5c9 Initial commit
+```
+
+###
+
+Flat two-dimensional plots that pair position with clean color palettes always beat pseudo-three-dimensional charts, because humans judge fake depth poorly and gratuitous 3D bars or ribbons obscure where values meet.
+
+## Log scales, differences, and third variables
+
+Skewed quantities, separated time comparisons, and crowded multi-country trajectories require transformations and layouts tailored to the comparison at hand. This topic explores `gapminder` from **dslabs** to see how logarithmic scales unpack skewed populations and symmetric ratios, how adjacent color-blind-safe boxplots expose missing historical data in Europe, and how Bland-Altman difference plots with third-variable encodings reveal 2010-to-2015 life expectancy shifts across 185 countries.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that filters `gapminder` to `2015` rows with non-missing `population` and summarizes each `continent` by its country count and its mean, median, and maximum population in millions, sorted from highest to lowest mean population. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: log-scales-differences-and-third-variables-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that filters gapminder to 2015 rows with non-missing population and summarizes each continent by its country count and its mean, median, and maximum population in millions, sorted from highest to lowest mean population. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: log-scales-differences-and-third-variables-1-answer
+#| echo: true
+as_tibble(gapminder) |>
+  filter(year == 2015, !is.na(population)) |>
+  mutate(pop_millions = population / 1e6) |>
+  summarize(
+    countries = n(),
+    mean_pop = mean(pop_millions),
+    median_pop = median(pop_millions),
+    max_pop = max(pop_millions),
+    .by = continent
+  ) |>
+  arrange(desc(mean_pop))
+```
+
+###
+
+A bar chart of continent averages in 2015 makes Asia (90.6 million) look four times more populous per country than Africa (22.8 million). That average is driven by China (1,376 million) and India (1,311 million), whereas Africa actually has a larger median country population than Asia (12.6 million versus 9.16 million).
+
+### Exercise 2
+
+Replace the code in that chunk with boxplots and semi-transparent jittered points (setting the random seed to `1` and suppressing duplicate boxplot outlier dots) of 2015 country populations in millions across continents ordered by median population, using a base-10 logarithmic y-axis with breaks at `1`, `10`, `100`, and `1000`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: log-scales-differences-and-third-variables-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with boxplots and semi-transparent jittered points (setting the random seed to 1 and suppressing duplicate boxplot outlier dots) of 2015 country populations in millions across continents ordered by median population, using a base-10 logarithmic y-axis with breaks at 1, 10, 100, and 1000. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: log-scales-differences-and-third-variables-2-answer
+#| echo: true
+#| fig-alt: "Boxplots and jittered points of 2015 country populations in millions on a base-10 logarithmic y-axis across Oceania, Americas, Europe, Asia, and Africa, ordered by median population. Africa sits at the far right with the highest median above 10 million, while two top points in Asia sit above 1,000 million."
+set.seed(1)
+gapminder |>
+  filter(year == 2015, !is.na(population)) |>
+  mutate(
+    pop_millions = population / 1e6,
+    continent = reorder(continent, pop_millions, FUN = median)
+  ) |>
+  ggplot(aes(x = continent, y = pop_millions)) +
+  geom_boxplot(outlier.shape = NA) +
+  geom_jitter(width = 0.12, alpha = 0.5) +
+  scale_y_log10(breaks = c(1, 10, 100, 1000))
+```
+
+###
+
+Country populations are strongly right-skewed, compressing most countries into the bottom of a linear scale while leaving empty space at the top. Putting a logarithmic scale on the axis rather than plotting raw logged numbers respects the know-your-audience principle, letting readers read `1`, `10`, `100`, and `1000` million directly without mentally exponentiating.
+
+### Exercise 3
+
+Now compare daily per-capita income (`gdp / population / 365`) across continents between `1970` and `2010` for rows with non-missing `gdp` and `population`. Replace the code in that chunk with boxplots of daily income on a base-2 logarithmic y-axis against combined `"year continent"` labels such as `"1970 Africa"`, rotating the x-axis labels vertically so they do not overlap. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: log-scales-differences-and-third-variables-3
+#| echo: false
+learnr2::question(
+  "Now compare daily per-capita income (gdp / population / 365) across continents between 1970 and 2010 for rows with non-missing gdp and population. Replace the code in that chunk with boxplots of daily income on a base-2 logarithmic y-axis against combined \"year continent\" labels such as \"1970 Africa\", rotating the x-axis labels vertically so they do not overlap. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: log-scales-differences-and-third-variables-3-answer
+#| echo: true
+#| fig-alt: "Ten boxplots of daily income in dollars per day on a base-2 logarithmic y-axis, labeled alphabetically from 1970 Africa through 1970 Oceania on the left and 2010 Africa through 2010 Oceania on the right. Each continent's 1970 boxplot sits five positions away from its 2010 boxplot."
+gapminder |>
+  filter(year %in% c(1970, 2010), !is.na(gdp), !is.na(population)) |>
+  mutate(
+    dollars_per_day = gdp / population / 365,
+    year_continent = paste(year, continent)
+  ) |>
+  ggplot(aes(x = year_continent, y = dollars_per_day)) +
+  geom_boxplot() +
+  scale_y_continuous(trans = "log2") +
+  theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5))
+```
+
+###
+
+Because **ggplot2** orders character labels alphabetically, all five `1970` boxes appear before all five `2010` boxes, placing each continent's two distributions far apart. Visual cues meant to be compared should sit immediately adjacent to one another.
+
+### Exercise 4
+
+Place each continent's `1970` and `2010` distributions side by side by mapping `continent` (ordered by median daily income) to the x-axis and coloring the boxplot fill by `year` as a factor using the `"Set2"` palette. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: log-scales-differences-and-third-variables-4
+#| echo: false
+learnr2::question(
+  "Place each continent's 1970 and 2010 distributions side by side by mapping continent (ordered by median daily income) to the x-axis and coloring the boxplot fill by year as a factor using the \"Set2\" palette. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: log-scales-differences-and-third-variables-4-answer
+#| echo: true
+#| fig-alt: "Paired side-by-side boxplots of daily income on a base-2 logarithmic y-axis for 1970 and 2010 across Africa, Asia, Oceania, Americas, and Europe, filled with Set2 colors. Asia and Americas shift upward from 1970 to 2010, whereas Oceania drops sharply and Europe's median line stays nearly flat around 31 dollars per day."
+gapminder |>
+  filter(year %in% c(1970, 2010), !is.na(gdp), !is.na(population)) |>
+  mutate(
+    dollars_per_day = gdp / population / 365,
+    continent = reorder(continent, dollars_per_day, FUN = median),
+    year = factor(year)
+  ) |>
+  ggplot(aes(x = continent, y = dollars_per_day, fill = year)) +
+  geom_boxplot() +
+  scale_y_continuous(trans = "log2") +
+  scale_fill_brewer(palette = "Set2")
+```
+
+###
+
+About 10% of the population has some form of color blindness, so replacing default **ggplot2** fills with a color-blind-safe **RColorBrewer** palette ensures everyone can distinguish the paired boxes. Side-by-side alignment immediately exposes an anomaly: while Asia and the Americas climb, Oceania drops and Europe's median barely moves near \$31 per day.
+
+### Exercise 5
+
+Check whether the same countries were measured in both years. Replace the code in that chunk so that it counts how many countries have non-missing `gdp` and `population` in `1970` and in `2010` for each `continent`, reshaped so the `1970` and `2010` counts sit side by side as columns. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: log-scales-differences-and-third-variables-5
+#| echo: false
+learnr2::question(
+  "Check whether the same countries were measured in both years. Replace the code in that chunk so that it counts how many countries have non-missing gdp and population in 1970 and in 2010 for each continent, reshaped so the 1970 and 2010 counts sit side by side as columns. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: log-scales-differences-and-third-variables-5-answer
+#| echo: true
+as_tibble(gapminder) |>
+  filter(year %in% c(1970, 2010), !is.na(gdp), !is.na(population)) |>
+  count(continent, year) |>
+  pivot_wider(names_from = year, values_from = n, names_prefix = "countries_")
+```
+
+###
+
+Placing compared values in side-by-side columns with **[tidyr](https://tidyr.tidyverse.org/)** makes the data shift unmistakable: `gapminder` reports GDP for 113 countries in 1970 versus 176 in 2010. Europe jumps from 19 countries to 39 as 20 lower-income Eastern European and former-Soviet republics enter the 2010 data, pulling down Europe's 2010 median just as four small Pacific island nations pull down Oceania's.
+
+### Exercise 6
+
+Restrict the comparison to countries observed with non-missing `gdp` and `population` in both `1970` and `2010`. Replace the code in that chunk so that it computes each continent's balanced country count, 1970 median daily income, 2010 median daily income, fold ratio (`2010 / 1970`), and base-2 log ratio, rounded to two decimal places and sorted from highest to lowest fold ratio. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: log-scales-differences-and-third-variables-6
+#| echo: false
+learnr2::question(
+  "Restrict the comparison to countries observed with non-missing gdp and population in both 1970 and 2010. Replace the code in that chunk so that it computes each continent's balanced country count, 1970 median daily income, 2010 median daily income, fold ratio (2010 / 1970), and base-2 log ratio, rounded to two decimal places and sorted from highest to lowest fold ratio. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: log-scales-differences-and-third-variables-6-answer
+#| echo: true
+as_tibble(gapminder) |>
+  filter(year %in% c(1970, 2010), !is.na(gdp), !is.na(population)) |>
+  mutate(dollars_per_day = gdp / population / 365) |>
+  select(country, continent, year, dollars_per_day) |>
+  pivot_wider(names_from = year, values_from = dollars_per_day, names_prefix = "income_") |>
+  drop_na(income_1970, income_2010) |>
+  summarize(
+    countries = n(),
+    median_1970 = round(median(income_1970), 2),
+    median_2010 = round(median(income_2010), 2),
+    fold_ratio = round(median_2010 / median_1970, 2),
+    log2_ratio = round(log2(median_2010 / median_1970), 2),
+    .by = continent
+  ) |>
+  arrange(desc(fold_ratio))
+```
+
+###
+
+Across the 108 countries measured in both years, Europe's median daily income more than doubled from \$31.1 to \$70.5 (a 2.27-fold increase) and Asia's nearly tripled from \$2.49 to \$7.17 (2.88-fold). Mathematically, raw ratios are asymmetric around 1 because $3$ and $1/3$ sit at unequal distances from 1, whereas log ratios obey $\log(A/B) = -\log(B/A)$ around zero (with a 0.5 continuity correction when counts can be zero).
+
+### Exercise 7
+
+Scatterplots are the general choice for two continuous variables, except when comparing the same measurement at two time points for a small set of units. Replace the code in that chunk with a slope chart connecting `2010` to `2015` `life_expectancy` for large Western countries (`population > 10^7` in `"Western Europe"`, `"Northern Europe"`, `"Southern Europe"`, `"Northern America"`, and `"Australia and New Zealand"`), placing repelled country labels on both the left (`2010`) and right (`2015`) sides without a legend. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: log-scales-differences-and-third-variables-7
+#| echo: false
+learnr2::question(
+  "Scatterplots are the general choice for two continuous variables, except when comparing the same measurement at two time points for a small set of units. Replace the code in that chunk with a slope chart connecting 2010 to 2015 life_expectancy for large Western countries (population > 10^7 in \"Western Europe\", \"Northern Europe\", \"Southern Europe\", \"Northern America\", and \"Australia and New Zealand\"), placing repelled country labels on both the left (2010) and right (2015) sides without a legend. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: log-scales-differences-and-third-variables-7-answer
+#| echo: true
+#| fig-alt: "Slope chart of life expectancy in 2010 and 2015 for 12 large Western countries, with country names labeled on both sides. All 12 lines slope upward between 78.8 and 82.6 years, with Spain and Australia at the top, Portugal and United Kingdom rising steepest, and United States sitting alone at the bottom from 78.8 to 79.1."
+set.seed(1)
+west <- c(
+  "Western Europe", "Northern Europe", "Southern Europe",
+  "Northern America", "Australia and New Zealand"
+)
+
+gapminder |>
+  filter(
+    year %in% c(2010, 2015),
+    region %in% west,
+    !is.na(life_expectancy),
+    population > 10^7
+  ) |>
+  mutate(year = factor(year)) |>
+  ggplot(aes(x = year, y = life_expectancy, group = country, color = country)) +
+  geom_line(show.legend = FALSE) +
+  geom_point(show.legend = FALSE) +
+  geom_text_repel(
+    data = ~ filter(.x, year == "2010"),
+    aes(label = country),
+    nudge_x = -0.15,
+    direction = "y",
+    hjust = 1,
+    size = 3,
+    show.legend = FALSE,
+    seed = 1
+  ) +
+  geom_text_repel(
+    data = ~ filter(.x, year == "2015"),
+    aes(label = country),
+    nudge_x = 0.15,
+    direction = "y",
+    hjust = 0,
+    size = 3,
+    show.legend = FALSE,
+    seed = 1
+  ) +
+  scale_x_discrete(expand = expansion(add = 0.6))
+```
+
+###
+
+For these 12 countries, a slope chart lets you read exact values via vertical position while judging five-year gains from the line slopes. Spain climbs to 82.6 years at the top, Portugal and the United Kingdom angle up most steeply, and the United States sits alone at the bottom rising only from 78.8 to 79.1 years.
+
+### Exercise 8
+
+When the change itself is the main question, dedicate an axis directly to the difference. Replace the code in that chunk with a Bland-Altman plot for those same 12 large Western countries, plotting `difference` (`2015 - 2010` life expectancy) on the y-axis against `average` (`(2015 + 2010) / 2`) on the x-axis with points and repelled country labels. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: log-scales-differences-and-third-variables-8
+#| echo: false
+learnr2::question(
+  "When the change itself is the main question, dedicate an axis directly to the difference. Replace the code in that chunk with a Bland-Altman plot for those same 12 large Western countries, plotting difference (2015 - 2010 life expectancy) on the y-axis against average ((2015 + 2010) / 2) on the x-axis with points and repelled country labels. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: log-scales-differences-and-third-variables-8-answer
+#| echo: true
+#| fig-alt: "Bland-Altman scatterplot of 2010-to-2015 life expectancy difference against average life expectancy for 12 large Western countries. Portugal sits highest at a 0.9-year gain near an average of 80.4, Spain and United Kingdom follow at 0.8, and United States sits in the bottom-left corner at a 0.3-year gain and an average near 79.0."
+set.seed(1)
+west <- c(
+  "Western Europe", "Northern Europe", "Southern Europe",
+  "Northern America", "Australia and New Zealand"
+)
+
+gapminder |>
+  filter(
+    year %in% c(2010, 2015),
+    region %in% west,
+    !is.na(life_expectancy),
+    population > 10^7
+  ) |>
+  select(country, year, life_expectancy) |>
+  pivot_wider(names_from = year, values_from = life_expectancy, names_prefix = "y") |>
+  mutate(
+    average = (y2015 + y2010) / 2,
+    difference = y2015 - y2010
+  ) |>
+  ggplot(aes(x = average, y = difference, label = country)) +
+  geom_point() +
+  geom_text_repel(seed = 1)
+```
+
+###
+
+The Bland-Altman plot, also known as the Tukey mean-difference plot or MA-plot, separates five-year improvement on the y-axis from overall longevity on the x-axis. Looking straight across the y-axis shows Portugal (+0.9 years), Spain (+0.8), and the United Kingdom (+0.8) leading, while Australia, Italy, and the United States tie for the smallest gain (+0.3 years).
+
+### Exercise 9
+
+Slope charts fail when you compare all countries at once because 185 crossing lines become unreadable, whereas a Bland-Altman plot scales effortlessly. First inspect the extremes across all countries in `gapminder` with non-missing `life_expectancy` and `population` in both `2010` and `2015`: replace the code in that chunk so that it computes `difference` (`2015 - 2010` rounded to one decimal place), sorts from largest gain to largest drop, and displays the top five gains and bottom five changes. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: log-scales-differences-and-third-variables-9
+#| echo: false
+learnr2::question(
+  "Slope charts fail when you compare all countries at once because 185 crossing lines become unreadable, whereas a Bland-Altman plot scales effortlessly. First inspect the extremes across all countries in gapminder with non-missing life_expectancy and population in both 2010 and 2015: replace the code in that chunk so that it computes difference (2015 - 2010 rounded to one decimal place), sorts from largest gain to largest drop, and displays the top five gains and bottom five changes. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: log-scales-differences-and-third-variables-9-answer
+#| echo: true
+as_tibble(gapminder) |>
+  filter(year %in% c(2010, 2015), !is.na(life_expectancy), !is.na(population)) |>
+  select(country, continent, year, life_expectancy) |>
+  pivot_wider(names_from = year, values_from = life_expectancy, names_prefix = "le_") |>
+  drop_na(le_2010, le_2015) |>
+  mutate(difference = round(le_2015 - le_2010, 1)) |>
+  arrange(desc(difference)) |>
+  filter(row_number() <= 5 | row_number() > n() - 5)
+```
+
+###
+
+Haiti jumps +32.1 years because the catastrophic 2010 earthquake depressed its 2010 life expectancy to 32.2 years before it rebounded to 64.3 in 2015, while Zimbabwe (+10.2), South Africa (+6.4), Swaziland (+5.4), and Malawi (+5.1) reflect rapid HIV treatment gains. At the bottom, civil wars drove life expectancy down by 8.3 years in Syria (76.5 to 68.2) and 1.8 years in Libya.
+
+### Exercise 10
+
+Replace the code in that chunk so that it summarizes those 185 country changes by `continent`, showing the total countries, the count of countries where life expectancy rose, the median change rounded to two decimals, and the minimum and maximum changes rounded to one decimal, sorted from highest to lowest median change. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: log-scales-differences-and-third-variables-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it summarizes those 185 country changes by continent, showing the total countries, the count of countries where life expectancy rose, the median change rounded to two decimals, and the minimum and maximum changes rounded to one decimal, sorted from highest to lowest median change. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: log-scales-differences-and-third-variables-10-answer
+#| echo: true
+as_tibble(gapminder) |>
+  filter(year %in% c(2010, 2015), !is.na(life_expectancy), !is.na(population)) |>
+  select(country, continent, year, life_expectancy) |>
+  pivot_wider(names_from = year, values_from = life_expectancy, names_prefix = "le_") |>
+  drop_na(le_2010, le_2015) |>
+  mutate(difference = le_2015 - le_2010) |>
+  summarize(
+    countries = n(),
+    countries_up = sum(difference > 0),
+    median_change = round(median(difference), 2),
+    min_change = round(min(difference), 1),
+    max_change = round(max(difference), 1),
+    .by = continent
+  ) |>
+  arrange(desc(median_change))
+```
+
+###
+
+Life expectancy rose in 179 of the 185 countries between 2010 and 2015, including all 39 countries in Europe, all 12 in Oceania, and 50 of 51 in Africa. Africa posted the fastest typical improvement with a median gain of 1.7 years, nearly double the 0.9-year median in Europe, Asia, and Oceania.
+
+### Exercise 11
+
+Replace the code in that chunk with a global Bland-Altman plot across all 185 countries (`difference` on the y-axis against `average` life expectancy on the x-axis), adding a dashed horizontal reference line at `0` and encoding two additional variables: `continent` with point color and 2015 `population` in millions with point size. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: log-scales-differences-and-third-variables-11
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a global Bland-Altman plot across all 185 countries (difference on the y-axis against average life expectancy on the x-axis), adding a dashed horizontal reference line at 0 and encoding two additional variables: continent with point color and 2015 population in millions with point size. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: log-scales-differences-and-third-variables-11-answer
+#| echo: true
+#| fig-alt: "Global Bland-Altman bubble plot of 2010-to-2015 life expectancy difference against average life expectancy for 185 countries, colored by continent and sized by 2015 population in millions with a dashed line at zero. Almost all points sit between 0 and +5 above the dashed line, African points rise higher on the left between averages of 50 and 65, one Americas point towers past +30, and one Asia point drops below -8."
+gapminder |>
+  filter(year %in% c(2010, 2015), !is.na(life_expectancy), !is.na(population)) |>
+  select(country, continent, year, life_expectancy, population) |>
+  pivot_wider(names_from = year, values_from = c(life_expectancy, population)) |>
+  drop_na(life_expectancy_2010, life_expectancy_2015) |>
+  mutate(
+    average = (life_expectancy_2015 + life_expectancy_2010) / 2,
+    difference = life_expectancy_2015 - life_expectancy_2010,
+    pop_millions = population_2015 / 1e6
+  ) |>
+  ggplot(aes(x = average, y = difference, color = continent, size = pop_millions)) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_point(alpha = 0.7)
+```
+
+###
+
+Encoding categorical variables with color or shape and continuous variables with point area lets a two-dimensional scatterplot display four variables at once. Almost the entire world sits above the zero line, with larger gains concentrated among lower-longevity African nations on the left, yet default colors and unlabeled extremes leave Haiti and Syria anonymous.
+
+### Exercise 12
+
+Improve the plot. Switch to the color-blind-friendly `"Dark2"` palette, scale circle area by 2015 population in millions with comma-formatted breaks at `10`, `100`, and `1000`, and repel country labels for every country whose five-year change was at least 5 years up or down. Add a title, human-readable axis and legend labels, a subtitle stating the main takeaway, and a caption naming the source and years. Give the plot a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: log-scales-differences-and-third-variables-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Switch to the color-blind-friendly \"Dark2\" palette, scale circle area by 2015 population in millions with comma-formatted breaks at 10, 100, and 1000, and repel country labels for every country whose five-year change was at least 5 years up or down. Add a title, human-readable axis and legend labels, a subtitle stating the main takeaway, and a caption naming the source and years. Give the plot a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: log-scales-differences-and-third-variables-12-answer
+#| echo: true
+#| fig-alt: "Polished Bland-Altman bubble plot of 2010-to-2015 life expectancy changes against average life expectancy for 185 countries, colored by continent with the Dark2 palette and sized by 2015 population in millions. Life expectancy rose in 179 of 185 countries, led by labeled outliers Haiti (+32.1 years), Zimbabwe (+10.2), South Africa (+6.4), Swaziland (+5.4), and Malawi (+5.1), while Syria sits labeled below zero at -8.3 years."
+set.seed(1)
+gapminder |>
+  filter(year %in% c(2010, 2015), !is.na(life_expectancy), !is.na(population)) |>
+  select(country, continent, year, life_expectancy, population) |>
+  pivot_wider(names_from = year, values_from = c(life_expectancy, population)) |>
+  drop_na(life_expectancy_2010, life_expectancy_2015) |>
+  mutate(
+    average = (life_expectancy_2015 + life_expectancy_2010) / 2,
+    difference = life_expectancy_2015 - life_expectancy_2010,
+    pop_millions = population_2015 / 1e6
+  ) |>
+  ggplot(aes(x = average, y = difference, color = continent)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey40") +
+  geom_point(aes(size = pop_millions), alpha = 0.75) +
+  geom_text_repel(
+    data = ~ filter(.x, abs(difference) >= 5),
+    aes(label = country),
+    size = 3.2,
+    show.legend = FALSE,
+    seed = 1
+  ) +
+  scale_color_brewer(palette = "Dark2") +
+  scale_size_area(
+    max_size = 10,
+    breaks = c(10, 100, 1000),
+    labels = scales::label_comma()
+  ) +
+  theme_minimal() +
+  labs(
+    title = "Global Life Expectancy Changes from 2010 to 2015",
+    subtitle = "Life expectancy rose in 179 of 185 countries, led by Haiti's rebound (+32.1 years)\nand sub-Saharan Africa, while civil war drove Syria down 8.3 years",
+    x = "Average of 2010 and 2015 life expectancy (years)",
+    y = "Change from 2010 to 2015 (years)",
+    color = "Continent",
+    size = "2015 population\n(millions)",
+    caption = "Source: dslabs package, Gapminder Foundation, 2010 and 2015 (185 countries)"
+  )
+```
+
+###
+
+Formatting legend breaks with **[scales](https://scales.r-lib.org/)** and using qualitative `"Dark2"` colors cleanly separates the five continents while keeping circle area strictly proportional to population. When color encodes a continuous third variable instead of a category, **RColorBrewer** provides sequential palettes such as `"Blues"` for low-to-high magnitudes and diverging palettes such as `"RdBu"` for values centered on a reference point like zero.
+
+## Summary
+
+This tutorial covered [Chapter 9: Data visualization principles](https://rafalab.dfci.harvard.edu/dsbook-part-1/dataviz/dataviz-principles.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how to encode quantities with honest visual cues, include zero when bar length encodes magnitude, order categories meaningfully, and show full distributions on student heights and US gun murders, and how to combine logarithmic scales, adjacent comparisons, Bland-Altman difference plots, and color-blind-friendly palettes on global income and life expectancy.
+
+For the talk and examples that inspired much of this chapter, read Karl Broman's slides on [Creating Effective Figures and Tables](https://kbroman.org/slides/graphs2017.pdf). For a comprehensive book-length guide to perception, color scales, and figure design, read [*Fundamentals of Data Visualization*](https://clauswilke.com/dataviz/) by Claus O. Wilke.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/dataviz-principles/blob/main/analysis.qmd
+```
+
+###
+
+When a small comparison has only a few percentages, such as five browser shares across two years, a clean rounded table can be even clearer than a bar chart, and if you ever must draw a pie chart, labeling every slice directly spares viewers from guessing angles.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/dataviz-principles/
+```
+
+###
+
+Publishing a graphic for a broad audience means checking that every element—from original-unit tick marks on log axes to color-blind-safe palettes and takeaway subtitles—can be read accurately without reading your underlying R code.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "dataviz-principles")
+```

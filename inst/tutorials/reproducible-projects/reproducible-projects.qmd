@@ -1,0 +1,1182 @@
+---
+title: "Reproducible Projects"
+subtitle: "Building a self-contained US gun murders report with Quarto and knitr, and re-running a reproducible Gapminder analysis across 1962, 1990, and 2015."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 20
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(dslabs)
+library(knitr)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 20: Reproducible projects](https://rafalab.dfci.harvard.edu/dsbook-part-1/productivity/reproducible-projects.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how to organize self-contained folders, relative paths, Quarto documents, and **[knitr](https://yihui.org/knitr/)** tables into a reproducible US gun murders report, and how to structure a **[tidyverse](https://www.tidyverse.org/)** and **[dslabs](https://cran.r-project.org/package=dslabs)** workflow so changing one vector of benchmark years updates an entire global health report automatically.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `reproducible-projects`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Reproducible Projects"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named reproducible-projects. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Reproducible Projects\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+The final product of a data analysis project is often a report that includes a textual description of the findings along with figures and tables resulting from the analysis. Keeping every component of `reproducible-projects` organized inside one VS Code folder with `.gitignore` excluding generated `analysis_files` makes re-running the entire analysis straightforward.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **tidyverse**, **dslabs**, and **knitr**, with `#| message: false` so the startup messages stay out of the rendered page. Install any of them if you do not have it. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, dslabs, and knitr, with #| message: false so the startup messages stay out of the rendered page. Install any of them if you do not have it. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(dslabs)
+library(knitr)
+```
+
+###
+
+The lines between the `---` markers form the *YAML* header, and adding `execute: echo: false` applies that option globally so code stays hidden across every chunk in the compiled HTML document by default. Both Quarto and R Markdown use **knitr** to execute R code chunks and automatically insert their resulting tables and plots into the final report.
+
+## Reproducible reports on US gun murders
+
+Markdown is a format for *literate programming* documents that weaves narrative explanations together with executable code chunks so figures and tables regenerate automatically whenever the document is compiled. This topic builds the chapter's US gun murders report from the raw `murders.csv` file shipped inside **dslabs**, summarizing regional patterns in formatted Markdown tables before plotting per-capita gun murder rates across all 50 states and the District of Columbia.
+
+### Exercise 1
+
+In the bash Terminal, run `ls -a` to inspect the files inside your `reproducible-projects` workspace folder. CP/CR.
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-1
+#| echo: false
+learnr2::question(
+  "In the bash Terminal, run ls -a to inspect the files inside your reproducible-projects workspace folder. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+reproducible-projects $ ls -a
+.  ..  .git  .gitignore  analysis.html  analysis.qmd  analysis_files
+```
+
+###
+
+When choosing a project folder name, use lower-case letters, no spaces, and hyphens to separate words, such as `reproducible-projects`, and keep all project files relative to that folder's default working directory. Try to always use relative paths rather than full paths or `~`, because full paths are unlikely to work on file systems other than yours.
+
+### Exercise 2
+
+Start a new chunk in `analysis.qmd` with `#| label: gun-murders` that locates `murders.csv` inside the `extdata` folder of **dslabs**, reads it into a tibble without printing column-type messages, and displays it. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-2
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd with #| label: gun-murders that locates murders.csv inside the extdata folder of dslabs, reads it into a tibble without printing column-type messages, and displays it. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-2-answer
+#| echo: true
+read_csv(
+  system.file("extdata", "murders.csv", package = "dslabs"),
+  show_col_types = FALSE
+)
+```
+
+###
+
+We recommend getting into the habit of adding a `#| label:` to R code chunks because descriptive labels are very useful when debugging compilation errors. Reading `murders.csv` with **[readr](https://readr.tidyverse.org/)** returns 51 rows and 5 columns, storing `region` as plain `<chr>` text alongside 2010 `population` and gun murder `total`.
+
+### Exercise 3
+
+Replace the code in your working chunk so that after reading `murders.csv`, it converts `region` to a factor, adds `rate` as gun murders per 100,000 residents, and sorts from highest to lowest `rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-3
+#| echo: false
+learnr2::question(
+  "Replace the code in your working chunk so that after reading murders.csv, it converts region to a factor, adds rate as gun murders per 100,000 residents, and sorts from highest to lowest rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-3-answer
+#| echo: true
+read_csv(
+  system.file("extdata", "murders.csv", package = "dslabs"),
+  show_col_types = FALSE
+) |>
+  mutate(
+    region = factor(region),
+    rate = total / population * 10^5
+  ) |>
+  arrange(desc(rate))
+```
+
+###
+
+When generating a derived data object is complex and time-consuming, analysts save the processed object once with `saveRDS()` and restore it under any name with `readRDS()`, while still keeping the script that rebuilds everything from raw data. Scaling counts per 100,000 residents with **[dplyr](https://dplyr.tidyverse.org/)** places the District of Columbia first at 16.5, more than double Louisiana at 7.74 and triple Missouri at 5.36.
+
+### Exercise 4
+
+Replace the code in that chunk so that it summarizes `murders.csv` across all 51 jurisdictions into a formatted Markdown table showing the pooled US rate (`sum(total) / sum(population) * 10^5`), the unweighted mean and median state rates, and the minimum and maximum rates, all rounded to two decimal places, with human-readable column headers and the caption `"2010 US Gun Murder Rate Summary (per 100,000)"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it summarizes murders.csv across all 51 jurisdictions into a formatted Markdown table showing the pooled US rate (sum(total) / sum(population) * 10^5), the unweighted mean and median state rates, and the minimum and maximum rates, all rounded to two decimal places, with human-readable column headers and the caption \"2010 US Gun Murder Rate Summary (per 100,000)\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-4-answer
+#| echo: true
+read_csv(
+  system.file("extdata", "murders.csv", package = "dslabs"),
+  show_col_types = FALSE
+) |>
+  mutate(rate = total / population * 10^5) |>
+  summarize(
+    us_rate = round(sum(total) / sum(population) * 10^5, 2),
+    mean_rate = round(mean(rate), 2),
+    median_rate = round(median(rate), 2),
+    min_rate = round(min(rate), 2),
+    max_rate = round(max(rate), 2)
+  ) |>
+  kable(
+    col.names = c("Pooled US rate", "Mean rate", "Median rate", "Min rate", "Max rate"),
+    caption = "2010 US Gun Murder Rate Summary (per 100,000)"
+  )
+```
+
+###
+
+Formatting summary output with `kable()` from **knitr** produces a clean report table whether `format:` in the YAML header is set to `html`, `pdf`, `docx`, or `gfm` for GitHub Flavored Markdown. Across all 9,403 murders and 309.8 million residents, the pooled US rate is 3.03 per 100,000, higher than both the unweighted state mean of 2.78 and the median of 2.69 across a 51-fold span from 0.32 to 16.45.
+
+### Exercise 5
+
+Replace the code in that chunk so that it keeps only jurisdictions with a gun murder rate below 0.50 or above 5.00 per 100,000 residents, rounds `rate` to two decimal places, sorts from highest to lowest `rate`, and displays the result as a formatted Markdown table with human-readable column headers and the caption `"Extreme 2010 Gun Murder Rates"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it keeps only jurisdictions with a gun murder rate below 0.50 or above 5.00 per 100,000 residents, rounds rate to two decimal places, sorts from highest to lowest rate, and displays the result as a formatted Markdown table with human-readable column headers and the caption \"Extreme 2010 Gun Murder Rates\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-5-answer
+#| echo: true
+read_csv(
+  system.file("extdata", "murders.csv", package = "dslabs"),
+  show_col_types = FALSE
+) |>
+  mutate(rate = round(total / population * 10^5, 2)) |>
+  filter(rate < 0.50 | rate > 5.00) |>
+  arrange(desc(rate)) |>
+  kable(
+    col.names = c("Jurisdiction", "Abb.", "Region", "Population", "Gun murders", "Rate per 100,000"),
+    caption = "Extreme 2010 Gun Murder Rates"
+  )
+```
+
+###
+
+The District of Columbia is an entirely urban city of 601,723 residents rather than a mix of cities, suburbs, and rural counties like the 50 states, pushing its rate to 16.45 per 100,000 on 99 murders. At the low end, New Hampshire (5 murders, 0.38 per 100,000) and Vermont (2 murders, 0.32 per 100,000) both sit in the Northeast.
+
+### Exercise 6
+
+Replace the code in that chunk so that it summarizes `murders.csv` by `region` to check whether the District of Columbia drives the South's lead, showing the number of jurisdictions, total gun murders, pooled regional rate, pooled regional rate excluding `"DC"`, and median state rate (all three rates rounded to two decimal places), sorted from highest to lowest pooled rate. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it summarizes murders.csv by region to check whether the District of Columbia drives the South's lead, showing the number of jurisdictions, total gun murders, pooled regional rate, pooled regional rate excluding \"DC\", and median state rate (all three rates rounded to two decimal places), sorted from highest to lowest pooled rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-6-answer
+#| echo: true
+read_csv(
+  system.file("extdata", "murders.csv", package = "dslabs"),
+  show_col_types = FALSE
+) |>
+  mutate(
+    region = factor(region),
+    rate = total / population * 10^5
+  ) |>
+  summarize(
+    jurisdictions = n(),
+    murders = sum(total),
+    pooled_rate = round(sum(total) / sum(population) * 10^5, 2),
+    rate_no_dc = round(sum(total[abb != "DC"]) / sum(population[abb != "DC"]) * 10^5, 2),
+    median_rate = round(median(rate), 2),
+    .by = region
+  ) |>
+  arrange(desc(pooled_rate))
+```
+
+###
+
+Excluding the District of Columbia nudges the South's pooled rate down by just 0.07, from 3.63 to 3.56 per 100,000, because its 601,723 residents make up only 0.5% of the South's population and the Southern median state rate is already 3.40. Notice too that West and Northeast tie at a 2.66 pooled rate even though the West's median state rate is just 1.29 versus 1.80 in the Northeast.
+
+### Exercise 7
+
+Replace the code in that chunk so that it turns the regional summary — region, number of jurisdictions, population in millions rounded to one decimal place, total gun murders, pooled rate, and median state rate (both rates rounded to two decimal places), sorted from highest to lowest pooled rate — into a formatted Markdown table with human-readable column headers and the caption `"2010 US Gun Murders by Region"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-7
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it turns the regional summary -- region, number of jurisdictions, population in millions rounded to one decimal place, total gun murders, pooled rate, and median state rate (both rates rounded to two decimal places), sorted from highest to lowest pooled rate -- into a formatted Markdown table with human-readable column headers and the caption \"2010 US Gun Murders by Region\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-7-answer
+#| echo: true
+read_csv(
+  system.file("extdata", "murders.csv", package = "dslabs"),
+  show_col_types = FALSE
+) |>
+  mutate(
+    region = factor(region),
+    rate = total / population * 10^5
+  ) |>
+  summarize(
+    jurisdictions = n(),
+    pop_millions = round(sum(population) / 10^6, 1),
+    murders = sum(total),
+    pooled_rate = round(sum(total) / sum(population) * 10^5, 2),
+    median_rate = round(median(rate), 2),
+    .by = region
+  ) |>
+  arrange(desc(pooled_rate)) |>
+  kable(
+    col.names = c(
+      "Region", "Jurisdictions", "Population (M)",
+      "Gun murders", "Pooled rate", "Median state rate"
+    ),
+    caption = "2010 US Gun Murders by Region"
+  )
+```
+
+###
+
+Unlike a word processor where you paste tables by hand, compiling a Quarto document regenerates every table cell automatically whenever upstream code changes. Adding regional population in millions shows that the South holds 115.7 million people and 4,195 gun murders, nearly matching the other three regions combined (5,208 murders across 194.1 million people).
+
+### Exercise 8
+
+Replace the code in that chunk so that it finds the lowest-rate and highest-rate jurisdiction within each of the four regions (with rates rounded to two decimal places), sorted from highest to lowest maximum rate, and formats the result as a Markdown table with human-readable column headers and the caption `"Lowest and Highest 2010 Gun Murder Rates Within Each Region"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-8
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it finds the lowest-rate and highest-rate jurisdiction within each of the four regions (with rates rounded to two decimal places), sorted from highest to lowest maximum rate, and formats the result as a Markdown table with human-readable column headers and the caption \"Lowest and Highest 2010 Gun Murder Rates Within Each Region\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-8-answer
+#| echo: true
+read_csv(
+  system.file("extdata", "murders.csv", package = "dslabs"),
+  show_col_types = FALSE
+) |>
+  mutate(
+    region = factor(region),
+    rate = round(total / population * 10^5, 2)
+  ) |>
+  summarize(
+    lowest = state[which.min(rate)],
+    min_rate = min(rate),
+    highest = state[which.max(rate)],
+    max_rate = max(rate),
+    .by = region
+  ) |>
+  arrange(desc(max_rate)) |>
+  kable(
+    col.names = c("Region", "Lowest jurisdiction", "Min rate", "Highest jurisdiction", "Max rate"),
+    caption = "Lowest and Highest 2010 Gun Murder Rates Within Each Region"
+  )
+```
+
+###
+
+Even the lowest-rate state in the South, West Virginia at 1.46 per 100,000, exceeds the West's median state rate of 1.29 and sits nearly three times higher than Hawaii (0.51), North Dakota (0.59), and Vermont (0.32). Outside the South and North Central, no state tops Arizona (3.63) or Pennsylvania (3.60).
+
+### Exercise 9
+
+Replace the code in that chunk so that it ranks the eight states with the highest raw gun murder `total`, showing `state`, `region`, `total`, percentage share of all US gun murders (rounded to one decimal place), and `rate` per 100,000 residents (rounded to two decimal places) in a formatted Markdown table with the caption `"Eight States with the Highest 2010 Gun Murder Totals"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-9
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it ranks the eight states with the highest raw gun murder total, showing state, region, total, percentage share of all US gun murders (rounded to one decimal place), and rate per 100,000 residents (rounded to two decimal places) in a formatted Markdown table with the caption \"Eight States with the Highest 2010 Gun Murder Totals\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-9-answer
+#| echo: true
+read_csv(
+  system.file("extdata", "murders.csv", package = "dslabs"),
+  show_col_types = FALSE
+) |>
+  mutate(
+    share_pct = round(total / sum(total) * 100, 1),
+    rate = round(total / population * 10^5, 2)
+  ) |>
+  arrange(desc(total)) |>
+  slice_head(n = 8) |>
+  select(state, region, total, share_pct, rate) |>
+  kable(
+    col.names = c("State", "Region", "Gun murders", "US share (%)", "Rate per 100,000"),
+    caption = "Eight States with the Highest 2010 Gun Murder Totals"
+  )
+```
+
+###
+
+California (1,257 murders, 13.4% of the US total) explains why the West's pooled rate (2.66) sits more than twice as high as its median state rate (1.29): California's 3.37 rate carries more weight than a dozen smaller Western states. New York ranks fourth in raw murders (517, or 5.5% of the nation) yet sits below the 3.03 national rate at 2.67 per 100,000.
+
+### Exercise 10
+
+Replace the code in that chunk so that it reads `murders.csv`, computes `rate` per 100,000 residents, reorders state abbreviation `abb` by `rate`, and draws a horizontal bar chart of `rate` across all 51 jurisdictions with narrow black-outlined bars. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-10
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it reads murders.csv, computes rate per 100,000 residents, reorders state abbreviation abb by rate, and draws a horizontal bar chart of rate across all 51 jurisdictions with narrow black-outlined bars. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-10-answer
+#| echo: true
+#| fig-alt: "Horizontal bar chart of gun murder rate per 100,000 residents across all 51 US jurisdictions ordered from Vermont near 0.3 at the bottom to the District of Columbia above 16 at the top. All 51 gray bars share one crowded vertical axis with no regional breakdown."
+read_csv(
+  system.file("extdata", "murders.csv", package = "dslabs"),
+  show_col_types = FALSE
+) |>
+  mutate(
+    rate = total / population * 10^5,
+    abb = reorder(abb, rate)
+  ) |>
+  ggplot(aes(x = rate, y = abb)) +
+  geom_col(width = 0.5, color = "black")
+```
+
+###
+
+Instead of exporting plots with `ggsave()` and inserting PNG files into a word processor one by one, Quarto embeds this **[ggplot2](https://ggplot2.tidyverse.org/)** figure directly on render and updates it whenever you edit the chunk. Stacking all 51 abbreviations along one vertical axis crowds the two-letter labels together and hides how sharply the four regions separate around the national rate.
+
+### Exercise 11
+
+Replace the heavy bars with horizontal lollipop segments and points colored by `region`, facet into four panels by `region` with free y-axis scales so each panel lists only its own jurisdictions, and add a dashed vertical line at the pooled US gun murder rate. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-11
+#| echo: false
+learnr2::question(
+  "Replace the heavy bars with horizontal lollipop segments and points colored by region, facet into four panels by region with free y-axis scales so each panel lists only its own jurisdictions, and add a dashed vertical line at the pooled US gun murder rate. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-11-answer
+#| echo: true
+#| fig-alt: "Four-panel horizontal lollipop chart of gun murder rates ordered from lowest to highest within North Central, Northeast, South, and West, with a dashed vertical line near 3.0. Twelve of 17 Southern jurisdictions sit to the right of the dashed line, whereas only PA in the Northeast and MO and MI in North Central cross it."
+read_csv(
+  system.file("extdata", "murders.csv", package = "dslabs"),
+  show_col_types = FALSE
+) |>
+  mutate(
+    us_rate = sum(total) / sum(population) * 10^5,
+    rate = total / population * 10^5,
+    abb = reorder(abb, rate)
+  ) |>
+  ggplot(aes(x = rate, y = abb, color = region)) +
+  geom_vline(aes(xintercept = us_rate), linetype = "dashed") +
+  geom_segment(aes(x = 0, xend = rate, y = abb, yend = abb)) +
+  geom_point(size = 2) +
+  facet_wrap(~ region, scales = "free_y")
+```
+
+###
+
+Splitting the 51 rows across four regional panels gives at most 17 state labels per panel so every abbreviation is legible, while revealing that 12 of the 17 Southern jurisdictions exceed the 3.03 national benchmark compared with only `PA` in the Northeast and `MO` and `MI` in North Central. Because each panel header already names its region, the color legend on the right is redundant.
+
+### Exercise 12
+
+Improve the plot. Hide the redundant legend, soften the dashed US benchmark line to dark gray, and give the plot a minimal theme. Add a title, human-readable axis labels noting the 3.03 US benchmark line, a subtitle stating the regional contrast, and a caption naming the source and year. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-12
+#| echo: false
+learnr2::question(
+  "Improve the plot. Hide the redundant legend, soften the dashed US benchmark line to dark gray, and give the plot a minimal theme. Add a title, human-readable axis labels noting the 3.03 US benchmark line, a subtitle stating the regional contrast, and a caption naming the source and year. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-12-answer
+#| echo: true
+#| fig-alt: "Four-panel horizontal lollipop chart of 2010 US gun murder rates per 100,000 residents across North Central, Northeast, South, and West, with a dashed vertical line at the 3.03 national rate. Twelve of the 17 Southern jurisdictions exceed the 3.03 national rate, compared with just one of nine in the Northeast."
+read_csv(
+  system.file("extdata", "murders.csv", package = "dslabs"),
+  show_col_types = FALSE
+) |>
+  mutate(
+    us_rate = sum(total) / sum(population) * 10^5,
+    rate = total / population * 10^5,
+    abb = reorder(abb, rate)
+  ) |>
+  ggplot(aes(x = rate, y = abb, color = region)) +
+  geom_vline(aes(xintercept = us_rate), linetype = "dashed", color = "gray40") +
+  geom_segment(aes(x = 0, xend = rate, y = abb, yend = abb), show.legend = FALSE) +
+  geom_point(size = 2, show.legend = FALSE) +
+  facet_wrap(~ region, scales = "free_y") +
+  theme_minimal() +
+  labs(
+    title = "US Gun Murder Rates by State and Region in 2010",
+    subtitle = "Twelve of the 17 Southern jurisdictions exceed the 3.03 national rate,\ncompared with just one of nine in the Northeast",
+    x = "Gun murders per 100,000 residents (dashed line = 3.03 US rate)",
+    y = "Jurisdiction",
+    caption = "Source: dslabs package, FBI Uniform Crime Reports, 2010"
+  )
+```
+
+###
+
+Every element of this graphic — reading `murders.csv`, computing per-capita rates and the 3.03 national benchmark, ordering states, and drawing all four panels — runs from a single self-contained pipeline with zero manual copy-pasting. On shared projects with multiple R scripts, adding a short `README` file explaining what each file does helps collaborators and your future self navigate the repository.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Plot US gun murder rates by state and region
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: reproducible-reports-on-us-gun-murders-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Plot US gun murder rates by state and region In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c4a1e2 (HEAD -> main, origin/main) Plot US gun murder rates by state and region
+5f8b3d0 Load tidyverse, dslabs, and knitr
+1a2e7c9 Initial commit
+```
+
+###
+
+Pushing self-contained Quarto projects to GitHub lets any colleague or trainee download a complete working copy with `git clone` and reproduce your results on their own machine. Because every path in `analysis.qmd` is relative or resolved from an installed package, the cloned repository renders identically anywhere R and Quarto are installed.
+
+## Re-running a global health report across decades
+
+Imagine finishing an analysis and then being asked to run the exact same report when new decades of data arrive or after discovering a missing-value bug in one column. This topic builds a parameterized pipeline on `gapminder` from **dslabs** where changing a single `benchmark_years` vector at the top of the chunk updates every audit check, **knitr** table, and multi-decade bubble plot across `1962`, `1990`, and `2015`.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` with `#| label: gapminder-decades` that converts `gapminder` to a tibble and prints it. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd with #| label: gapminder-decades that converts gapminder to a tibble and prints it. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-1-answer
+#| echo: true
+as_tibble(gapminder)
+```
+
+###
+
+`gapminder` holds 10,545 country-year rows and 9 columns tracking `infant_mortality`, `life_expectancy`, `fertility`, `population`, and `gdp` alongside `continent` and `region`. Even in the first five rows from 1960, `NA` values appear in `gdp` and `infant_mortality`, warning that missingness can vary across variables and years.
+
+### Exercise 2
+
+In the R Terminal, run `?dslabs::gapminder`. Copy and paste the `Description` section of the help page.
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-2
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?dslabs::gapminder. Copy and paste the Description section of the help page.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Description:
+
+     Health and income outcomes for 184 countries from 1960 to 2016.
+     Also includes two character vectors, ‘oecd’ and ‘opec’, with the
+     names of OECD and OPEC countries from 2016.
+```
+
+###
+
+Notice a subtle discrepancy between the help file and the tibble you just printed: 57 years from 1960 to 2016 times 184 countries would be 10,488 rows, whereas `10,545 / 57` equals 185 countries. Checking row counts against documentation early prevents silent off-by-one assumptions from entering your report prose.
+
+### Exercise 3
+
+Replace the code in your `gapminder-decades` chunk so that it sets `benchmark_years <- c(1962)` on the first line, filters `gapminder` to `year %in% benchmark_years`, and summarizes by `year` the number of countries, missing counts for `fertility`, `life_expectancy`, and `gdp`, median `fertility` (rounded to two decimal places), and median `life_expectancy` (rounded to one decimal place). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-3
+#| echo: false
+learnr2::question(
+  "Replace the code in your gapminder-decades chunk so that it sets benchmark_years <- c(1962) on the first line, filters gapminder to year %in% benchmark_years, and summarizes by year the number of countries, missing counts for fertility, life_expectancy, and gdp, median fertility (rounded to two decimal places), and median life_expectancy (rounded to one decimal place). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-3-answer
+#| echo: true
+benchmark_years <- c(1962)
+
+as_tibble(gapminder) |>
+  filter(year %in% benchmark_years) |>
+  summarize(
+    countries = n(),
+    na_fertility = sum(is.na(fertility)),
+    na_life = sum(is.na(life_expectancy)),
+    na_gdp = sum(is.na(gdp)),
+    med_fertility = round(median(fertility), 2),
+    med_life = round(median(life_expectancy), 1),
+    .by = year
+  )
+```
+
+###
+
+Defining `benchmark_years` once at the top of the chunk avoids scattering literal year numbers across multiple filter and summary lines. In 1962 all 185 countries report complete `fertility` (median 6.14 children per woman) and `life_expectancy` (median 57.1 years), while 89 countries are missing `gdp`.
+
+### Exercise 4
+
+Update only the first line of that chunk to `benchmark_years <- c(1962, 1990, 2015)`, leaving the rest of the pipeline unchanged so the exact same audit runs across all three decades. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-4
+#| echo: false
+learnr2::question(
+  "Update only the first line of that chunk to benchmark_years <- c(1962, 1990, 2015), leaving the rest of the pipeline unchanged so the exact same audit runs across all three decades. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-4-answer
+#| echo: true
+benchmark_years <- c(1962, 1990, 2015)
+
+as_tibble(gapminder) |>
+  filter(year %in% benchmark_years) |>
+  summarize(
+    countries = n(),
+    na_fertility = sum(is.na(fertility)),
+    na_life = sum(is.na(life_expectancy)),
+    na_gdp = sum(is.na(gdp)),
+    med_fertility = round(median(fertility), 2),
+    med_life = round(median(life_expectancy), 1),
+    .by = year
+  )
+```
+
+###
+
+Re-running on updated years immediately exposes two data-quality traps that 1962 alone hid: in 2015 `na_fertility` rises from 0 to 1, turning `med_fertility` into `NA`, and `na_gdp` jumps to all 185 countries. Programmatic workflows using Quarto CLI or the **[quarto](https://quarto-dev.github.io/quarto-r/)** R package catch missing-value bugs like this the moment new data arrive.
+
+### Exercise 5
+
+Replace the summary in that chunk so that, keeping `benchmark_years <- c(1962, 1990, 2015)`, it filters to rows in `benchmark_years` where `fertility` or `life_expectancy` is missing and selects `country`, `continent`, `year`, `population`, `fertility`, and `life_expectancy`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-5
+#| echo: false
+learnr2::question(
+  "Replace the summary in that chunk so that, keeping benchmark_years <- c(1962, 1990, 2015), it filters to rows in benchmark_years where fertility or life_expectancy is missing and selects country, continent, year, population, fertility, and life_expectancy. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-5-answer
+#| echo: true
+benchmark_years <- c(1962, 1990, 2015)
+
+as_tibble(gapminder) |>
+  filter(
+    year %in% benchmark_years,
+    is.na(fertility) | is.na(life_expectancy)
+  ) |>
+  select(country, continent, year, population, fertility, life_expectancy)
+```
+
+###
+
+Across all 555 country-year rows in 1962, 1990, and 2015, only a single observation lacks `fertility` or `life_expectancy`: Greenland in 2015 (population 56,186, life expectancy 72.1 years). That lone missing row leaves 184 complete countries in 2015 versus 185 in 1962 and 1990, explaining why 184 appeared in the help page's description.
+
+### Exercise 6
+
+Replace the code after `benchmark_years <- c(1962, 1990, 2015)` so that it drops rows missing `fertility` or `life_expectancy`, summarizes by `year` the count of complete countries, world population in billions (two decimal places), population-weighted mean fertility (two decimal places), population-weighted mean life expectancy (one decimal place), and the percentage of countries below replacement fertility of 2.1 children per woman (one decimal place), and formats the result as a Markdown table with human-readable headers and the caption `"Global Fertility and Life Expectancy in 1962, 1990, and 2015"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-6
+#| echo: false
+learnr2::question(
+  "Replace the code after benchmark_years <- c(1962, 1990, 2015) so that it drops rows missing fertility or life_expectancy, summarizes by year the count of complete countries, world population in billions (two decimal places), population-weighted mean fertility (two decimal places), population-weighted mean life expectancy (one decimal place), and the percentage of countries below replacement fertility of 2.1 children per woman (one decimal place), and formats the result as a Markdown table with human-readable headers and the caption \"Global Fertility and Life Expectancy in 1962, 1990, and 2015\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-6-answer
+#| echo: true
+benchmark_years <- c(1962, 1990, 2015)
+
+as_tibble(gapminder) |>
+  filter(
+    year %in% benchmark_years,
+    !is.na(fertility),
+    !is.na(life_expectancy)
+  ) |>
+  summarize(
+    countries = n(),
+    world_pop_b = round(sum(population) / 10^9, 2),
+    wt_fertility = round(weighted.mean(fertility, population), 2),
+    wt_life = round(weighted.mean(life_expectancy, population), 1),
+    pct_below_2_1 = round(mean(fertility < 2.1) * 100, 1),
+    .by = year
+  ) |>
+  kable(
+    col.names = c(
+      "Year", "Countries", "World pop. (B)",
+      "Weighted fertility", "Weighted life exp.", "Below 2.1 (%)"
+    ),
+    caption = "Global Fertility and Life Expectancy in 1962, 1990, and 2015"
+  )
+```
+
+###
+
+As world population more than doubled from 3.07 billion in 1962 to 7.19 billion in 2015, population-weighted fertility fell by more than half from 5.07 to 2.45 children per woman and weighted life expectancy rose by 18.5 years from 53.7 to 72.2. Only 2.7% of countries (5 of 185) had sub-replacement fertility below 2.1 in 1962, compared with 43.5% (80 of 184) by 2015.
+
+### Exercise 7
+
+Replace the code after `benchmark_years <- c(1962, 1990, 2015)` so that it computes median `fertility` (two decimal places) and median `life_expectancy` (one decimal place) for each `continent` and `year` across complete rows, reshapes the result so each continent sits on one row with columns for each benchmark year, sorts alphabetically by `continent`, and formats it as a Markdown table with the caption `"Median Fertility and Life Expectancy by Continent"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-7
+#| echo: false
+learnr2::question(
+  "Replace the code after benchmark_years <- c(1962, 1990, 2015) so that it computes median fertility (two decimal places) and median life_expectancy (one decimal place) for each continent and year across complete rows, reshapes the result so each continent sits on one row with columns for each benchmark year, sorts alphabetically by continent, and formats it as a Markdown table with the caption \"Median Fertility and Life Expectancy by Continent\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-7-answer
+#| echo: true
+benchmark_years <- c(1962, 1990, 2015)
+
+as_tibble(gapminder) |>
+  filter(
+    year %in% benchmark_years,
+    !is.na(fertility),
+    !is.na(life_expectancy)
+  ) |>
+  summarize(
+    fert = round(median(fertility), 2),
+    life = round(median(life_expectancy), 1),
+    .by = c(continent, year)
+  ) |>
+  pivot_wider(
+    names_from = year,
+    values_from = c(fert, life)
+  ) |>
+  arrange(continent) |>
+  kable(
+    col.names = c(
+      "Continent", "Fert. 1962", "Fert. 1990", "Fert. 2015",
+      "Life 1962", "Life 1990", "Life 2015"
+    ),
+    caption = "Median Fertility and Life Expectancy by Continent"
+  )
+```
+
+###
+
+Reshaping continent-year summaries wide with **[tidyr](https://tidyr.tidyverse.org/)** shows why the 1962 "West versus developing world" picture vanished: in 1962 the Americas (6.45), Asia (6.38), and Oceania (6.33) had median fertility nearly matching Africa (6.74) while Europe stood alone at 2.63. By 2015 the Americas (2.14) and Asia (2.18) had fallen close to replacement and raised median life expectancy to 75.3 and 74.7 years, whereas Africa reached 4.55 children per woman and 61.5 years.
+
+### Exercise 8
+
+Replace the code after `benchmark_years <- c(1962, 1990, 2015)` so that it compares the earliest and latest years in `benchmark_years` (`range(benchmark_years)`) for countries complete in both years, computes the change in `life_expectancy` (one decimal place) and `fertility` (two decimal places) from 1962 to 2015, and prints the five countries with the smallest `life_expectancy` gains in a formatted Markdown table with the caption `"Smallest Life Expectancy Gains from 1962 to 2015"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-8
+#| echo: false
+learnr2::question(
+  "Replace the code after benchmark_years <- c(1962, 1990, 2015) so that it compares the earliest and latest years in benchmark_years (range(benchmark_years)) for countries complete in both years, computes the change in life_expectancy (one decimal place) and fertility (two decimal places) from 1962 to 2015, and prints the five countries with the smallest life_expectancy gains in a formatted Markdown table with the caption \"Smallest Life Expectancy Gains from 1962 to 2015\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-8-answer
+#| echo: true
+benchmark_years <- c(1962, 1990, 2015)
+
+as_tibble(gapminder) |>
+  filter(
+    year %in% range(benchmark_years),
+    !is.na(fertility),
+    !is.na(life_expectancy)
+  ) |>
+  select(country, continent, year, fertility, life_expectancy) |>
+  pivot_wider(
+    names_from = year,
+    values_from = c(fertility, life_expectancy)
+  ) |>
+  filter(!is.na(fertility_2015)) |>
+  mutate(
+    life_change = round(life_expectancy_2015 - life_expectancy_1962, 1),
+    fert_change = round(fertility_2015 - fertility_1962, 2)
+  ) |>
+  arrange(life_change) |>
+  slice_head(n = 5) |>
+  select(
+    country, continent, life_expectancy_1962,
+    life_expectancy_2015, life_change, fert_change
+  ) |>
+  kable(
+    col.names = c(
+      "Country", "Continent", "Life 1962",
+      "Life 2015", "Life change", "Fert. change"
+    ),
+    caption = "Smallest Life Expectancy Gains from 1962 to 2015"
+  )
+```
+
+###
+
+Only 1 of the 184 countries with complete data had lower life expectancy in 2015 than in 1962: Lesotho fell by 0.9 years from 48.0 to 47.1 because of the HIV/AIDS crisis even as its fertility dropped by 2.88 children per woman. The next four — Belarus (0.0), Ukraine (0.9), Russia (2.5), and Bulgaria (5.2) — reflect post-Soviet mortality stagnation in Eastern Europe.
+
+### Exercise 9
+
+Replace the code after `benchmark_years <- c(1962, 1990, 2015)` so that it filters `gapminder` to complete `fertility` and `life_expectancy` rows in `benchmark_years` and draws a scatterplot of `life_expectancy` against `fertility`, faceted into one panel per `year`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-9
+#| echo: false
+learnr2::question(
+  "Replace the code after benchmark_years <- c(1962, 1990, 2015) so that it filters gapminder to complete fertility and life_expectancy rows in benchmark_years and draws a scatterplot of life_expectancy against fertility, faceted into one panel per year. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-9-answer
+#| echo: true
+#| fig-alt: "Three-panel scatterplot of life expectancy against fertility in 1962, 1990, and 2015. In 1962 points split into a small upper-left cluster near 2 to 3 children and 70 years and a large lower-right cluster near 5 to 8 children and 35 to 65 years, while by 1990 and 2015 most points migrate toward the upper-left corner."
+benchmark_years <- c(1962, 1990, 2015)
+
+gapminder |>
+  filter(
+    year %in% benchmark_years,
+    !is.na(fertility),
+    !is.na(life_expectancy)
+  ) |>
+  ggplot(aes(x = fertility, y = life_expectancy)) +
+  geom_point() +
+  facet_wrap(~ year)
+```
+
+###
+
+In 1962 the countries separate into two distinct clusters — a small low-fertility, long-lived group in the upper left and a large high-fertility, shorter-lived cloud on the right — whereas across 1990 and 2015 the gap fills in and shifts steadily upward and leftward. Equal-sized black dots, however, hide which continents moved and treat small island states the same as China and India.
+
+### Exercise 10
+
+Color the points by `continent`, size them by `population` with partial transparency so overlapping bubbles remain visible, and add a dashed vertical reference line at replacement fertility (`2.1`). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-10
+#| echo: false
+learnr2::question(
+  "Color the points by continent, size them by population with partial transparency so overlapping bubbles remain visible, and add a dashed vertical reference line at replacement fertility (2.1). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-10-answer
+#| echo: true
+#| fig-alt: "Three-panel bubble chart of life expectancy against fertility in 1962, 1990, and 2015 colored by continent and sized by population, with a dashed vertical line at 2.1. Large Asian and American bubbles move from right of 5 children in 1962 to near or left of the 2.1 line above 70 years in 2015, while two legends stack on the right."
+benchmark_years <- c(1962, 1990, 2015)
+
+gapminder |>
+  filter(
+    year %in% benchmark_years,
+    !is.na(fertility),
+    !is.na(life_expectancy)
+  ) |>
+  ggplot(aes(x = fertility, y = life_expectancy, color = continent, size = population)) +
+  geom_vline(xintercept = 2.1, linetype = "dashed") +
+  geom_point(alpha = 0.7) +
+  facet_wrap(~ year)
+```
+
+###
+
+Color and bubble size reveal the real demographic transition: huge green Asian and yellow-olive American bubbles march from 6 children per woman in 1962 right up beside purple European bubbles near the 2.1 replacement line by 2015, while red African bubbles rise in life expectancy yet mostly remain between 4 and 7 children per woman. Mapping `size` directly to `population`, however, adds a cluttered scientific-notation legend (`2.5e+08`, `5.0e+08`) that squeezes the three panels horizontally.
+
+### Exercise 11
+
+Improve the plot. Scale bubble area proportionally to `population` with the size legend hidden so the three panels have room to breathe, soften the 2.1 dashed line to dark gray, and apply a minimal theme. Add a title, human-readable axis and legend labels, a subtitle stating how Asia and the Americas dissolved the 1962 two-cluster world, and a caption naming the source and country counts. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-11
+#| echo: false
+learnr2::question(
+  "Improve the plot. Scale bubble area proportionally to population with the size legend hidden so the three panels have room to breathe, soften the 2.1 dashed line to dark gray, and apply a minimal theme. Add a title, human-readable axis and legend labels, a subtitle stating how Asia and the Americas dissolved the 1962 two-cluster world, and a caption naming the source and country counts. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: re-running-a-global-health-report-across-decades-11-answer
+#| echo: true
+#| fig-alt: "Three-panel bubble chart of life expectancy in years against fertility in children per woman across 1962, 1990, and 2015, colored by continent with bubble area proportional to population and a dashed vertical line at 2.1 replacement fertility. Asia and the Americas converged toward Europe's low fertility and long life expectancy, dissolving the 1962 two-cluster world."
+benchmark_years <- c(1962, 1990, 2015)
+
+gapminder |>
+  filter(
+    year %in% benchmark_years,
+    !is.na(fertility),
+    !is.na(life_expectancy)
+  ) |>
+  ggplot(aes(x = fertility, y = life_expectancy, color = continent, size = population)) +
+  geom_vline(xintercept = 2.1, linetype = "dashed", color = "gray40") +
+  geom_point(alpha = 0.7) +
+  scale_size_area(max_size = 9, guide = "none") +
+  facet_wrap(~ year) +
+  theme_minimal() +
+  labs(
+    title = "Life Expectancy and Fertility in 1962, 1990, and 2015",
+    subtitle = "Asia and the Americas converged toward Europe's low fertility and long life expectancy,\ndissolving the 1962 two-cluster world",
+    x = "Fertility (children per woman, dashed line = 2.1 replacement)",
+    y = "Life expectancy (years)",
+    color = "Continent",
+    caption = "Source: dslabs package, Gapminder Foundation (185 countries, 184 in 2015)"
+  )
+```
+
+###
+
+Because the entire chunk reads from `benchmark_years`, changing that one vector — say to `c(1970, 1995, 2016)` when updated data arrive — regenerates the complete multi-panel graphic on the next render with no manual figure editing. Stating `185 countries, 184 in 2015` in the caption records the Greenland missing-value filter right where readers interpret the visual.
+
+## Summary
+
+This tutorial covered [Chapter 20: Reproducible projects](https://rafalab.dfci.harvard.edu/dsbook-part-1/productivity/reproducible-projects.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how to organize self-contained folders, relative paths, Quarto documents, and **knitr** tables into a reproducible US gun murders report, and how to structure a **tidyverse** and **dslabs** workflow so changing one vector of benchmark years updates an entire global health report automatically.
+
+To explore YAML execution options, output formats, and parameterized reports in greater depth, read the official [Quarto Guide](https://quarto.org/docs/guide/). For step-by-step editor workflows and preview tools, follow [Hello, Quarto for VS Code](https://quarto.org/docs/get-started/hello/vscode.html).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Your page should show your two plots. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Your page should show your two plots. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://github.com/your-github-username/reproducible-projects/blob/main/analysis.qmd
+```
+
+###
+
+Sharing `analysis.qmd` in a version-controlled GitHub repository lets collaborators inspect every modeling and wrangling decision alongside the exact package calls that generated your plots. Setting `format: gfm` in a Quarto header even produces a `.md` report that renders directly inside GitHub's file viewer.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page below.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd. Paste the URL of your published page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+https://your-github-username.github.io/reproducible-projects/
+```
+
+###
+
+Publishing via `quarto publish gh-pages` compiles your literate programming document and deploys the finished HTML report to a public URL in one command. Whenever data are corrected or extended, a single edit, commit, and re-publish keeps both your source code and your live report synchronized.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "reproducible-projects")
+```
