@@ -67,6 +67,10 @@ Each chapter's tutorial:
   For Chapter 15 (`web-scraping`), save any scraped HTML/JSON in `data/` so rendering
   never makes live network requests during `R CMD check`.
 - **VS Code, not RStudio.** Omit sentences specific to RStudio's panes or menus.
+- **Voice questions:** every tutorial has three (`allow_audio = TRUE, allow_text =
+  FALSE, max_seconds = 45`), usually one after each topic's finished plot and one on a
+  recent knowledge drop. The Introduction tells students to open the tutorial in
+  Chrome or Edge.
 
 ## Departures from the guide
 

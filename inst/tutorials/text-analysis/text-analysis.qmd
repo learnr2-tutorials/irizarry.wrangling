@@ -32,7 +32,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 17: Text analysis](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/text-analysis.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how to convert free-form text into tidy word tables with **[tidytext](https://juliasilge.github.io/tidytext/)** to compare Android and iPhone campaign tweets from **[dslabs](https://cran.r-project.org/package=dslabs)**, and how to join sentiment lexicons to measure emotional tone across campaign tweets and **[janeaustenr](https://cran.r-project.org/package=janeaustenr)** novels.
+This tutorial covers [Chapter 17: Text analysis](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/text-analysis.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn to turn free-form text into tidy tables of words with **[tidytext](https://juliasilge.github.io/tidytext/)**, using campaign tweets from **[dslabs](https://cran.r-project.org/package=dslabs)** and a novel from **[janeaustenr](https://cran.r-project.org/package=janeaustenr)**. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -101,15 +101,15 @@ library(janeaustenr)
 
 ###
 
-The **tidytext** package converts free-form text into a tidy table where each row holds one unit of text, which greatly facilitates visualization and statistical analysis. Pairing it with **dslabs** and **janeaustenr** keeps every dataset and lexicon in this tutorial available offline.
+**tidytext** converts free-form text into a tidy table with one unit of text per row, which makes visualization and statistical analysis much easier. **dslabs** and **janeaustenr** supply the tweets and the novel, so nothing in this tutorial needs a download.
 
 ## Words and devices in campaign tweets
 
-During the 2016 US presidential election, observer Todd Vaziri noted on August 6, 2016 that non-hyperbolic tweets from Donald Trump's account came from an iPhone while hyperbolic tweets came from an Android. This topic follows statistician David Robinson's analysis of `trump_tweets` from **dslabs** to test whether two different groups used those devices and how their word choices differed.
+In August 2016, Todd Vaziri noted that Donald Trump's hyperbolic tweets came from an Android and the others from an iPhone. This section follows David Robinson's analysis of `trump_tweets` from **dslabs**, comparing the words sent from the two devices.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that converts `trump_tweets` to a tibble, keeps `created_at`, `source`, `is_retweet`, and `text`, and prints it. Render.
+Start a new chunk that prints `trump_tweets` as a tibble with only the `created_at`, `source`, `is_retweet`, and `text` columns. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -117,7 +117,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: words-and-devices-in-campaign-tweets-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that converts trump_tweets to a tibble, keeps created_at, source, is_retweet, and text, and prints it. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that prints trump_tweets as a tibble with only the created_at, source, is_retweet, and text columns. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -134,7 +134,7 @@ as_tibble(trump_tweets) |>
 
 ###
 
-`trump_tweets` compiles 20,761 posts from the Trump Twitter Archive, spanning May 4, 2009 to January 1, 2018 across 8 variables. The actual tweet text sits in `text`, while `source` records which device or service uploaded each post.
+`trump_tweets` holds 20,761 posts from the Trump Twitter Archive, from May 4, 2009 to January 1, 2018. The tweet itself is in `text`, and `source` records the device or service that posted it.
 
 ### Exercise 2
 
@@ -163,11 +163,11 @@ Description:
 
 ###
 
-The `Description` defines the exact 2016 campaign window we will study: June 17, 2015, the day Trump announced his campaign, up to November 8, 2016, election day. The `Details` section also notes that `is_retweet` flags reposts of other accounts rather than tweets composed on the account itself.
+The campaign ran from June 17, 2015, the day Trump announced, to November 8, 2016, election day. The help page also notes that `is_retweet` flags reposts of other accounts' tweets.
 
 ### Exercise 3
 
-Replace the code in your working chunk so that it counts how many tweets in `trump_tweets` came from each `source`, sorted from highest to lowest count, and displays the top 5 sources. Render.
+Change the code so that it shows the 5 sources with the most tweets in `trump_tweets`, from most to fewest. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -175,7 +175,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: words-and-devices-in-campaign-tweets-3
 #| echo: false
 learnr2::question(
-  "Replace the code in your working chunk so that it counts how many tweets in trump_tweets came from each source, sorted from highest to lowest count, and displays the top 5 sources. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that it shows the 5 sources with the most tweets in trump_tweets, from most to fewest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -193,11 +193,11 @@ trump_tweets |>
 
 ###
 
-Across the full 2009 to 2017 archive, `"Twitter Web Client"` leads with 10,718 tweets, followed by `"Twitter for Android"` (4,652) and `"Twitter for iPhone"` (3,962). Desktop tools such as `"TweetDeck"` (468) and `"TwitLonger Beta"` (288) account for much smaller totals.
+Across the whole archive, the Twitter Web Client leads with 10,718 tweets, followed by Twitter for Android with 4,652 and Twitter for iPhone with 3,962.
 
 ### Exercise 4
 
-Replace the code in that chunk so that it keeps non-retweets (`!is_retweet`) from `"Twitter for Android"` or `"Twitter for iPhone"` with `created_at` on or after `"2015-06-17"` and strictly before `"2016-11-08"`, strips `"Twitter for "` from `source`, and counts the remaining posts per `source`. Render.
+Change the code to keep only original tweets, not retweets, sent from an Android or an iPhone from June 17, 2015 up to, but not including, November 8, 2016. Shorten each `source` to the device name, and count the tweets from each. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -205,7 +205,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: words-and-devices-in-campaign-tweets-4
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it keeps non-retweets (!is_retweet) from \"Twitter for Android\" or \"Twitter for iPhone\" with created_at on or after \"2015-06-17\" and strictly before \"2016-11-08\", strips \"Twitter for \" from source, and counts the remaining posts per source. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to keep only original tweets, not retweets, sent from an Android or an iPhone from June 17, 2015 up to, but not including, November 8, 2016. Shorten each source to the device name, and count the tweets from each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -229,11 +229,11 @@ trump_tweets |>
 
 ###
 
-Restricting to original mobile posts during the campaign leaves 3,950 tweets: 1,847 from `Android` and 2,103 from `iPhone`. Stripping the repeated `"Twitter for "` prefix with **[stringr](https://stringr.tidyverse.org/)** gives clean `"Android"` and `"iPhone"` labels for every table and plot ahead.
+That leaves 3,950 campaign tweets: 1,847 from the Android and 2,103 from the iPhone. Shortening `source` with **[stringr](https://stringr.tidyverse.org/)** gives clean labels for every table and plot that follows.
 
 ### Exercise 5
 
-Update that pipeline so that instead of counting totals by `source`, it extracts the hour of `created_at` in `"EST"`, computes the proportion of each device's tweets sent in each hour, and plots that proportion against hour as lines with points colored by `source`, with percent labels on the y-axis. Render.
+Change the code to plot, for each device, the percent of its tweets sent in each hour of the day, Eastern time, as lines with points. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -241,7 +241,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: words-and-devices-in-campaign-tweets-5
 #| echo: false
 learnr2::question(
-  "Update that pipeline so that instead of counting totals by source, it extracts the hour of created_at in \"EST\", computes the proportion of each device's tweets sent in each hour, and plots that proportion against hour as lines with points colored by source, with percent labels on the y-axis. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code to plot, for each device, the percent of its tweets sent in each hour of the day, Eastern time, as lines with points. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -276,11 +276,11 @@ trump_tweets |>
 
 ###
 
-The two phones follow sharply different daily schedules: `Android` surges to 11.4% at hour 13 (versus 3.0% on `iPhone`), while `iPhone` peaks at hour 21 with 8.8%, confirming that two different groups used the devices. Notice that **[lubridate](https://lubridate.tidyverse.org/)** finds the quiet overnight trough around hours 6 to 8 rather than 1 to 3 AM because `trump_tweets$created_at` in **dslabs** stamps UTC clock times as `"EST"`, shifting every hour five hours later than true Eastern morning (`6` to `8` AM).
+The two phones keep different schedules. The Android peaks at hour 13 with 11.4% of its tweets, and the iPhone at hour 21, which suggests that two different groups used the devices.
 
 ### Exercise 6
 
-Replace the code in your working chunk so that it sorts the 3,950 campaign tweets chronologically by `created_at`, selects row 3,008, tokenizes `text` into lowercase words in a column named `word`, and returns that character vector of words. Render.
+Change the code to sort the campaign tweets by time, pick tweet 3,008, and split its text into lowercase words. Show the words as a vector. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -288,7 +288,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: words-and-devices-in-campaign-tweets-6
 #| echo: false
 learnr2::question(
-  "Replace the code in your working chunk so that it sorts the 3,950 campaign tweets chronologically by created_at, selects row 3,008, tokenizes text into lowercase words in a column named word, and returns that character vector of words. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to sort the campaign tweets by time, pick tweet 3,008, and split its text into lowercase words. Show the words as a vector. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -315,11 +315,11 @@ trump_tweets |>
 
 ###
 
-A *token* is the unit of text treated as a single data point, most commonly a word, though tokens can also be characters, n-grams, or sentences. Tokenizing tweet 3,008 extracts 20 lowercase tokens and strips `#` and `@`, but splits the trailing picture link into three unwanted fragments at positions 18 to 20: `"https"`, `"t.co"`, and `"a5if0qhnic"`.
+A *token* is the unit of text treated as a single data point, most often a word. Splitting tweet 3,008 gives 20 tokens and drops the `#` and `@` symbols, but it breaks the picture link into three junk tokens.
 
 ### Exercise 7
 
-Replace the code in your working chunk so that across all 3,950 campaign tweets, it removes picture links and HTML ampersands matching `"https://t.co/[A-Za-z\\d]+|&amp;"` from `text`, tokenizes `text` into `word`, and counts the 10 most frequent words overall. Render.
+Change the code so that, across all the campaign tweets, it removes picture links and the `&amp;` code for an ampersand, splits the text into words, and shows the 10 most common words. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -327,7 +327,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: words-and-devices-in-campaign-tweets-7
 #| echo: false
 learnr2::question(
-  "Replace the code in your working chunk so that across all 3,950 campaign tweets, it removes picture links and HTML ampersands matching \"https://t.co/[A-Za-z\\\\d]+|&amp;\" from text, tokenizes text into word, and counts the 10 most frequent words overall. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that, across all the campaign tweets, it removes picture links and the &amp; code for an ampersand, splits the text into words, and shows the 10 most common words. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -358,11 +358,11 @@ trump_tweets |>
 
 ###
 
-Across all 68,061 extracted word tokens, the top words are uninformative function words led by `"the"` (2,330), `"to"` (1,413), and `"and"` (1,245). Text analysis refers to these everyday words as *stop words*, and **tidytext** ships a table of 1,149 of them in `stop_words`.
+The top words are filler, led by "the" with 2,330 uses. Text analysts call such everyday words *stop words*, and **tidytext** ships a list of 1,149 of them in `stop_words`.
 
 ### Exercise 8
 
-Update that pipeline so that after tokenizing, it removes words in `stop_words$word`, drops pure numbers matching `"^\\d+$"`, strips any leading single quote (`"^'"`) from `word`, and displays the top 10 cleaned words. Render.
+Change the code to also remove stop words and tokens that are only numbers, and to strip a leading single quote from any word. Show the 10 most common words. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -370,7 +370,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: words-and-devices-in-campaign-tweets-8
 #| echo: false
 learnr2::question(
-  "Update that pipeline so that after tokenizing, it removes words in stop_words$word, drops pure numbers matching \"^\\\\d+$\", strips any leading single quote (\"^'\") from word, and displays the top 10 cleaned words. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to also remove stop words and tokens that are only numbers, and to strip a leading single quote from any word. Show the 10 most common words. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -403,11 +403,11 @@ trump_tweets |>
 
 ###
 
-Removing stop words and 905 pure number tokens narrows the dataset to 29,972 substantive words: 16,121 on `Android` and 13,851 on `iPhone`. Campaign slogans and opponents now dominate the top 10, led by `"trump2016"` (415), `"hillary"` (407), `"people"` (304), and `"makeamericagreatagain"` (298).
+Removing stop words and numbers leaves 29,972 words. Campaign words now lead, with "trump2016" at 415 uses and "hillary" at 407.
 
 ### Exercise 9
 
-Update your working chunk so that it counts cleaned words by `word` and `source`, reshapes `Android` and `iPhone` into separate columns (filling missing counts with `0`), computes continuity-corrected proportions `p_a = (Android + 0.5) / (sum(Android) + 0.5)` and `p_i = (iPhone + 0.5) / (sum(iPhone) + 0.5)` along with `ratio = p_a / p_i`, and shows the 10 largest ratios among words with at least 100 total uses (`Android + iPhone >= 100`). Render.
+Change the code to compute, for each word, the ratio of its share of Android words to its share of iPhone words, adding 0.5 to each count. Show the 10 highest ratios among words used at least 100 times. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -415,7 +415,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: words-and-devices-in-campaign-tweets-9
 #| echo: false
 learnr2::question(
-  "Update your working chunk so that it counts cleaned words by word and source, reshapes Android and iPhone into separate columns (filling missing counts with 0), computes continuity-corrected proportions p_a = (Android + 0.5) / (sum(Android) + 0.5) and p_i = (iPhone + 0.5) / (sum(iPhone) + 0.5) along with ratio = p_a / p_i, and shows the 10 largest ratios among words with at least 100 total uses (Android + iPhone >= 100). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to compute, for each word, the ratio of its share of Android words to its share of iPhone words, adding 0.5 to each count. Show the 10 highest ratios among words used at least 100 times. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -456,11 +456,11 @@ trump_tweets |>
 
 ###
 
-Reshaping device counts wide with **[tidyr](https://tidyr.tidyverse.org/)** across all 5,607 distinct words before filtering ensures `sum(Android)` (16,121) and `sum(iPhone)` (13,851) reflect the full cleaned corpus. Among the 30 words appearing at least 100 times, `"bad"` (ratio 3.39), `"crooked"` (2.72), `"cnn"` (2.67), `"ted"` (2.61), and `"media"` (2.55) skew most strongly toward `Android`.
+Among the 30 words used at least 100 times, "bad" leans furthest toward the Android, with a ratio of 3.39. Close behind are "crooked," "cnn," "ted," and "media."
 
 ### Exercise 10
 
-Change the sort at the end of that pipeline from descending to ascending `ratio` so that it prints the 10 words (with `Android + iPhone >= 100`) that skew most strongly toward `iPhone`. Render.
+Change the code to show instead the 10 words, among those used at least 100 times, that lean furthest toward the iPhone. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -468,7 +468,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: words-and-devices-in-campaign-tweets-10
 #| echo: false
 learnr2::question(
-  "Change the sort at the end of that pipeline from descending to ascending ratio so that it prints the 10 words (with Android + iPhone >= 100) that skew most strongly toward iPhone. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to show instead the 10 words, among those used at least 100 times, that lean furthest toward the iPhone. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -509,11 +509,11 @@ trump_tweets |>
 
 ###
 
-Promotional hashtags and rally invitations dominate `iPhone`: `"makeamericagreatagain"` appears 298 times on `iPhone` and 0 times on `Android` (ratio 0.00144), followed by `"trump2016"` (412 versus 3, ratio 0.00729), `"join"` (157 versus 1, ratio 0.00818), and `"tomorrow"` (101 versus 24, ratio 0.207). Adding `0.5` as a continuity correction keeps `"makeamericagreatagain"` finite instead of zero.
+Campaign hashtags lead the iPhone list: "makeamericagreatagain" appears 298 times on the iPhone and never on the Android. Adding 0.5 to each count keeps its ratio, 0.00144, from being zero.
 
 ### Exercise 11
 
-Replace the final sort and slice so that all 30 words with `Android + iPhone >= 100` are plotted as horizontal bars with `ratio` on a base-10 logarithmic x-axis, `word` reordered by `ratio` on the y-axis, and fill mapped to `ratio > 1`. Render.
+Change the code to plot the ratios of all 30 words used at least 100 times as horizontal bars on a log scale, sorted by ratio and colored by the device each word leans toward. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -521,7 +521,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: words-and-devices-in-campaign-tweets-11
 #| echo: false
 learnr2::question(
-  "Replace the final sort and slice so that all 30 words with Android + iPhone >= 100 are plotted as horizontal bars with ratio on a base-10 logarithmic x-axis, word reordered by ratio on the y-axis, and fill mapped to ratio > 1. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code to plot the ratios of all 30 words used at least 100 times as horizontal bars on a log scale, sorted by ratio and colored by the device each word leans toward. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -567,11 +567,11 @@ trump_tweets |>
 
 ###
 
-Because `log10(1)` equals `0`, **[ggplot2](https://ggplot2.tidyverse.org/)** draws bars from a shared baseline at `ratio = 1`, extending right for the 21 `Android`-skewed words and left for the 9 `iPhone`-skewed words. Scientific tick labels (`1e-03`, `1e+00`) and the raw `ratio > 1` legend (`TRUE` / `FALSE`), however, make the scale harder for a reader to scan.
+On a log scale the bars start from a ratio of 1, so the 21 Android words extend right and the 9 iPhone words extend left. The scientific tick labels and the `TRUE` and `FALSE` legend are hard to read.
 
 ### Exercise 12
 
-Improve the plot. Add a dashed vertical line at `1`, label the fill legend `"More common on"` with `"Android"` and `"iPhone"`, and format the log x-axis ticks as plain numbers (`0.001`, `0.01`, `0.1`, `1`, `3`). Add a title, axis labels, a subtitle stating what separates the two devices' words, and a caption naming the source and date range. Give the plot a minimal theme. Render.
+Improve the plot. Add a dashed line at a ratio of 1, label the legend by device, and show the ticks as plain numbers. Add a title, axis labels, a subtitle stating the main finding, and a caption naming the source and dates. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -579,7 +579,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: words-and-devices-in-campaign-tweets-12
 #| echo: false
 learnr2::question(
-  "Improve the plot. Add a dashed vertical line at 1, label the fill legend \"More common on\" with \"Android\" and \"iPhone\", and format the log x-axis ticks as plain numbers (0.001, 0.01, 0.1, 1, 3). Add a title, axis labels, a subtitle stating what separates the two devices' words, and a caption naming the source and date range. Give the plot a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Add a dashed line at a ratio of 1, label the legend by device, and show the ticks as plain numbers. Add a title, axis labels, a subtitle stating the main finding, and a caption naming the source and dates. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -639,9 +639,34 @@ trump_tweets |>
 
 ###
 
-Words near the dashed vertical line, such as `"poll"` (0.98) and `"trump"` (1.04), appear at nearly identical rates on both phones, anchoring the split between `Android` criticisms on the right and `iPhone` campaign promotions on the left. Testing Vaziri's claim about emotional tone, however, requires grouping thousands of individual words by sentiment rather than inspecting 30 words one by one.
+Words near the dashed line, such as "poll" and "trump," appear at about the same rate on both phones. Android tweets attack rivals, while iPhone tweets promote the campaign.
 
 ### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: words-and-devices-in-campaign-tweets-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The plot shows, for the 30 most common words, how much more often each appears in Android tweets than in iPhone tweets. Rival names and criticisms such as "bad" and "crooked" lean toward the Android, while rally words and hashtags such as "makeamericagreatagain" come almost only from the iPhone.
+
+###
+
+Inspecting 30 words one at a time cannot test Vaziri's claim about tone. Grouping thousands of words by sentiment can.
+
+### Exercise 14
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -652,7 +677,7 @@ Compare Android and iPhone campaign tweet words
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: words-and-devices-in-campaign-tweets-13
+#| label: words-and-devices-in-campaign-tweets-14
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Compare Android and iPhone campaign tweet words In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -671,15 +696,15 @@ learnr2::question(
 
 ###
 
-Saving this milestone in Git preserves your device-comparison graphic before you start a second chunk for sentiment analysis. While *hyperbolic* phrasing is hard to measure directly from isolated tokens, lexicons map words to foundational positive and negative categories that summarize tone at scale.
+A single word rarely shows whether a tweet is hyperbolic, because a token loses its context. Summaries over thousands of words can still reveal a difference in overall tone.
 
 ## Sentiment in tweets and Pride and Prejudice
 
-In sentiment analysis, we assign words to emotional categories using a curated *lexicon* so that summaries across large numbers of words reveal overall tone even when individual phrases lose context. This topic joins the offline `"bing"` lexicon from **tidytext** to compare positive and negative language on Android versus iPhone in `trump_tweets`, then tracks the narrative sentiment arc across 300-word pages of Jane Austen's *Pride and Prejudice* from **janeaustenr**.
+In sentiment analysis, we label words as positive or negative and summarize those labels over many words. This section compares the tone of the two phones' tweets, then follows the tone of Jane Austen's *Pride and Prejudice* page by page.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that loads the `"bing"` lexicon with `get_sentiments("bing")` and counts how many words belong to each `sentiment`. Render.
+Start a new chunk that counts the words in each `sentiment` category of the `"bing"` lexicon from **tidytext**. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -687,7 +712,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: sentiment-in-tweets-and-pride-and-prejudice-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that loads the \"bing\" lexicon with get_sentiments(\"bing\") and counts how many words belong to each sentiment. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that counts the words in each sentiment category of the \"bing\" lexicon from tidytext. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -704,11 +729,11 @@ get_sentiments("bing") |>
 
 ###
 
-The `"bing"` lexicon divides 6,786 English words into two categories: 4,781 `"negative"` words and 2,005 `"positive"` words. Unlike external lexicons such as AFINN and NRC that require interactive downloads, `"bing"` ships directly inside **tidytext** and holds more than twice as many negative terms as positive ones.
+A sentiment *lexicon* is a list of words, each labeled with an emotional category. The bing lexicon labels 6,786 English words: 4,781 negative and 2,005 positive.
 
 ### Exercise 2
 
-Replace the code in that chunk so that it left-joins the cleaned 2016 campaign words from `trump_tweets` to `get_sentiments("bing")` (`relationship = "many-to-many"`), replaces missing `sentiment` values with `"none"`, counts tokens by `source` and `sentiment`, reshapes `Android` and `iPhone` into columns, and computes device proportions `p_a` and `p_i`, their `ratio` (`p_a / p_i`), and the Android-to-iPhone log-odds ratio `log_or = log((Android / (sum(Android) - Android)) / (iPhone / (sum(iPhone) - iPhone)))`, sorted by descending `log_or`. Render.
+Change the code to label each cleaned campaign word with its bing sentiment, or "none" if it has none. For each sentiment, compare its share of Android words with its share of iPhone words, as a ratio and a log odds ratio. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -716,7 +741,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: sentiment-in-tweets-and-pride-and-prejudice-2
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it left-joins the cleaned 2016 campaign words from trump_tweets to get_sentiments(\"bing\") (relationship = \"many-to-many\"), replaces missing sentiment values with \"none\", counts tokens by source and sentiment, reshapes Android and iPhone into columns, and computes device proportions p_a and p_i, their ratio (p_a / p_i), and the Android-to-iPhone log-odds ratio log_or = log((Android / (sum(Android) - Android)) / (iPhone / (sum(iPhone) - iPhone))), sorted by descending log_or. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to label each cleaned campaign word with its bing sentiment, or \"none\" if it has none. For each sentiment, compare its share of Android words with its share of iPhone words, as a ratio and a log odds ratio. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -758,19 +783,44 @@ trump_tweets |>
 
 ###
 
-Setting `relationship = "many-to-many"` silences **[dplyr](https://dplyr.tidyverse.org/)**'s join warning because repeated tweet words can match the three words (`"envious"`, `"enviously"`, and `"enviousness"`) listed under both categories in `"bing"`. Negative words make up 11.8% of `Android` tokens versus 6.50% on `iPhone` (`ratio = 1.81`, `log_or = 0.652`), nearly triple the log-odds shift of positive words (`log_or = 0.224`), while neutral `"none"` words are more common on `iPhone` (`log_or = -0.495`).
+Negative words make up 11.8% of Android words but 6.50% of iPhone words, a ratio of 1.81. Positive words differ much less, and words with no sentiment are more common on the iPhone.
 
 ### Exercise 3
 
-Replace the code in that chunk so that it computes per-word `Android` and `iPhone` counts and continuity-corrected `ratio` on the cleaned campaign words, filters to words used at least 10 times (`Android + iPhone >= 10`), inner-joins `get_sentiments("bing")` (`relationship = "many-to-many"`), and selects the 5 words per `sentiment` with the largest `abs(log(ratio))`, sorted by `sentiment` and descending `ratio`. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, what is a sentiment lexicon?
 
 ```{r}
 #| label: sentiment-in-tweets-and-pride-and-prejudice-3
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it computes per-word Android and iPhone counts and continuity-corrected ratio on the cleaned campaign words, filters to words used at least 10 times (Android + iPhone >= 10), inner-joins get_sentiments(\"bing\") (relationship = \"many-to-many\"), and selects the 5 words per sentiment with the largest abs(log(ratio)), sorted by sentiment and descending ratio. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, what is a sentiment lexicon?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+A sentiment lexicon is a list of words, each labeled with an emotional category. The bing lexicon labels 6,786 words as positive or negative.
+
+###
+
+AFINN and NRC are two other common lexicons. Unlike bing, they must be downloaded rather than shipping with **tidytext**.
+
+### Exercise 4
+
+Change the code to find, among words used at least 10 times that bing labels, the 5 positive and 5 negative words that lean furthest toward either device. Use the same ratio as before, adding 0.5 to each count. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sentiment-in-tweets-and-pride-and-prejudice-4
+#| echo: false
+learnr2::question(
+  "Change the code to find, among words used at least 10 times that bing labels, the 5 positive and 5 negative words that lean furthest toward either device. Use the same ratio as before, adding 0.5 to each count. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -779,7 +829,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: sentiment-in-tweets-and-pride-and-prejudice-3-answer
+#| label: sentiment-in-tweets-and-pride-and-prejudice-4-answer
 #| echo: true
 links_to_pics <- "https://t.co/[A-Za-z\\d]+|&amp;"
 
@@ -812,19 +862,19 @@ trump_tweets |>
 
 ###
 
-All four of the largest `"negative"` shifts belong to `Android` (`"poor"` 13 to 0, `"poorly"` 12 to 0, `"angry"` 10 to 0, `"joke"` 15 to 1), whereas `"unbelievable"` skews strongly toward `iPhone` (3 on `Android` versus 21 on `iPhone`, ratio 0.140). In the campaign tweets, `iPhone` staff used `"unbelievable"` as praise in rally posts such as `"unbelievable success"`, illustrating how word-by-word sentiment misses context.
+The most lopsided negative words, such as "poor" and "angry," appear only on the Android. "Unbelievable" leans toward the iPhone, where staff used it as praise, as in "unbelievable success," a context that word-by-word scoring misses.
 
-### Exercise 4
+### Exercise 5
 
-Expand that slice from 5 to 10 words per `sentiment` (`n = 10`) and plot `ratio` on a base-10 log x-axis against `word` (reordered by `ratio`) on the y-axis as horizontal bars filled by `ratio > 1`, faceted by `sentiment` with free y-axis scales. Render.
+Change the code to take 10 words for each sentiment and plot their ratios as horizontal bars on a log scale, with one panel for each sentiment. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: sentiment-in-tweets-and-pride-and-prejudice-4
+#| label: sentiment-in-tweets-and-pride-and-prejudice-5
 #| echo: false
 learnr2::question(
-  "Expand that slice from 5 to 10 words per sentiment (n = 10) and plot ratio on a base-10 log x-axis against word (reordered by ratio) on the y-axis as horizontal bars filled by ratio > 1, faceted by sentiment with free y-axis scales. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code to take 10 words for each sentiment and plot their ratios as horizontal bars on a log scale, with one panel for each sentiment. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -835,7 +885,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: sentiment-in-tweets-and-pride-and-prejudice-4-answer
+#| label: sentiment-in-tweets-and-pride-and-prejudice-5-answer
 #| echo: true
 #| fig-alt: "Two-panel horizontal bar chart of Android-to-iPhone frequency ratios on a base-10 log x-axis for the 10 most skewed negative and 10 most skewed positive Bing sentiment words. Eight of the ten negative words extend right toward Android led by poor, poorly, angry, joke, and badly, while only miss and unbelievable extend left toward iPhone."
 links_to_pics <- "https://t.co/[A-Za-z\\d]+|&amp;"
@@ -873,41 +923,11 @@ trump_tweets |>
 
 ###
 
-Eight of the ten sharpest `"negative"` words surge on `Android` (`"poor"`, `"poorly"`, `"angry"`, `"joke"`, `"badly"`, `"dead"`, `"mess"`, `"crazy"`), while the only two `"negative"` bars pointing toward `iPhone` are `"unbelievable"` and `"miss"` (from phrases such as `"Don't miss it!"` and `"Miss USA"`). Even among `"positive"` words, `iPhone` favors formal terms like `"safe"` (ratio 0.167), `"support"` (0.213), and `"honored"` (0.286) while `Android` favors `"leading"` (11.2) and `"won"` (3.28).
-
-### Exercise 5
-
-Now track sentiment across an entire novel using `prideprejudice` from **janeaustenr**. Replace the code in your working chunk so that it puts `prideprejudice` into a tibble with columns `line` (`seq_along(prideprejudice)`) and `text`, removes empty lines (`text != ""`), and prints the first 10 rows. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
-
-```{r}
-#| label: sentiment-in-tweets-and-pride-and-prejudice-5
-#| echo: false
-learnr2::question(
-  "Now track sentiment across an entire novel using prideprejudice from janeaustenr. Replace the code in your working chunk so that it puts prideprejudice into a tibble with columns line (seq_along(prideprejudice)) and text, removes empty lines (text != \"\"), and prints the first 10 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{r}
-#| label: sentiment-in-tweets-and-pride-and-prejudice-5-answer
-#| echo: true
-tibble(line = seq_along(prideprejudice), text = prideprejudice) |>
-  filter(text != "") |>
-  slice_head(n = 10)
-```
-
-###
-
-`prideprejudice` holds all 13,030 raw lines of Jane Austen's 1813 novel, beginning on lines 10 and 11 with `"It is a truth universally acknowledged, that a single man in possession"` and `"of a good fortune, must be in want of a wife."`. Whereas **[gutenbergr](https://docs.ropensci.org/gutenbergr/)** downloads public-domain books over the network from Project Gutenberg, **janeaustenr** ships clean local copies of Austen's six completed novels inside R.
+Eight of the 10 negative words lean toward the Android. One of the two that lean toward the iPhone, "miss," comes from phrases such as "Miss USA," which are not negative at all.
 
 ### Exercise 6
 
-Replace the code in that chunk so that it tracks chapter numbers on the raw lines (`chapter = cumsum(str_detect(text, regex("^chapter ", ignore_case = TRUE)))`), tokenizes `text` into `word`, numbers every word sequentially across the novel (`word_number = row_number()`), removes stop words with `anti_join(stop_words, by = "word")` and pure digits (`!str_detect(word, "^\\d+$")`), and prints the tibble. Render.
+Change the code to put `prideprejudice` from **janeaustenr** into a tibble with a `line` number and the `text`, drop the empty lines, and show the first 10 rows. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -915,7 +935,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: sentiment-in-tweets-and-pride-and-prejudice-6
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it tracks chapter numbers on the raw lines (chapter = cumsum(str_detect(text, regex(\"^chapter \", ignore_case = TRUE)))), tokenizes text into word, numbers every word sequentially across the novel (word_number = row_number()), removes stop words with anti_join(stop_words, by = \"word\") and pure digits (!str_detect(word, \"^\\\\d+$\")), and prints the tibble. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to put prideprejudice from janeaustenr into a tibble with a line number and the text, drop the empty lines, and show the first 10 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -927,20 +947,17 @@ learnr2::question(
 #| label: sentiment-in-tweets-and-pride-and-prejudice-6-answer
 #| echo: true
 tibble(line = seq_along(prideprejudice), text = prideprejudice) |>
-  mutate(chapter = cumsum(str_detect(text, regex("^chapter ", ignore_case = TRUE)))) |>
-  unnest_tokens(word, text) |>
-  mutate(word_number = row_number()) |>
-  anti_join(stop_words, by = "word") |>
-  filter(!str_detect(word, "^\\d+$"))
+  filter(text != "") |>
+  slice_head(n = 10)
 ```
 
 ###
 
-Recording `word_number` *before* `anti_join()` preserves each word's true location among all 122,204 words of the novel rather than renumbering only the 37,183 content words that survive filtering. Notice that `word_number` jumps from `1` (`"pride"`) and `3` (`"prejudice"`) straight to `6` (`"jane"`) and `11` (`"truth"`), skipping `"and"`, `"by"`, `"it"`, `"is"`, and `"a"`.
+`prideprejudice` holds all 13,030 lines of Jane Austen's 1813 novel. **janeaustenr** ships local copies of her six finished novels, while **[gutenbergr](https://docs.ropensci.org/gutenbergr/)** downloads public-domain books from Project Gutenberg.
 
 ### Exercise 7
 
-Update that pipeline so that it inner-joins `get_sentiments("bing")` (`relationship = "many-to-many"`), counts occurrences by `sentiment` and `word`, and displays the 5 most frequent words in each `sentiment`. Render.
+Change the code to add each line's chapter number, split the text into words, number every word in order, and then remove stop words and numbers. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -948,7 +965,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: sentiment-in-tweets-and-pride-and-prejudice-7
 #| echo: false
 learnr2::question(
-  "Update that pipeline so that it inner-joins get_sentiments(\"bing\") (relationship = \"many-to-many\"), counts occurrences by sentiment and word, and displays the 5 most frequent words in each sentiment. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to add each line's chapter number, split the text into words, number every word in order, and then remove stop words and numbers. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -964,19 +981,16 @@ tibble(line = seq_along(prideprejudice), text = prideprejudice) |>
   unnest_tokens(word, text) |>
   mutate(word_number = row_number()) |>
   anti_join(stop_words, by = "word") |>
-  filter(!str_detect(word, "^\\d+$")) |>
-  inner_join(get_sentiments("bing"), by = "word", relationship = "many-to-many") |>
-  count(sentiment, word, sort = TRUE) |>
-  slice_max(n, n = 5, by = sentiment)
+  filter(!str_detect(word, "^\\d+$"))
 ```
 
 ###
 
-Just as `"miss"` distorted the `iPhone` negative count in `trump_tweets`, `"miss"` tops `"negative"` in *Pride and Prejudice* with 283 occurrences, nearly six times as many as `"object"` (48) or `"scarcely"` (45), because Austen uses `"Miss"` as the polite title for unmarried women (`"Miss Bennet"`, `"Miss Bingley"`). Meanwhile `"love"` (92), `"pleasure"` (92), and `"happy"` (83) lead the `"positive"` words.
+Numbering the words before removing stop words keeps each word's true place among the novel's 122,204 words. That is why `word_number` jumps from 1 for "pride" to 3 for "prejudice."
 
 ### Exercise 8
 
-Remove the misclassified word `"miss"` (`word != "miss"`), group `word_number` into 300-word pages (`page = (word_number - 1) %/% 300 + 1`), score `"positive"` as `1` and `"negative"` as `-1`, compute each page's `avg_sentiment = mean(score)` and `n_words = n()`, and summarize the 408 pages with `min`, `median`, `mean`, `max`, and `pct_positive = mean(avg_sentiment > 0)`. Render.
+Change the code to keep only the words in the bing lexicon, and show the 5 most common positive words and the 5 most common negative words. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -984,7 +998,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: sentiment-in-tweets-and-pride-and-prejudice-8
 #| echo: false
 learnr2::question(
-  "Remove the misclassified word \"miss\" (word != \"miss\"), group word_number into 300-word pages (page = (word_number - 1) %/% 300 + 1), score \"positive\" as 1 and \"negative\" as -1, compute each page's avg_sentiment = mean(score) and n_words = n(), and summarize the 408 pages with min, median, mean, max, and pct_positive = mean(avg_sentiment > 0). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to keep only the words in the bing lexicon, and show the 5 most common positive words and the 5 most common negative words. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -994,6 +1008,42 @@ learnr2::question(
 
 ```{r}
 #| label: sentiment-in-tweets-and-pride-and-prejudice-8-answer
+#| echo: true
+tibble(line = seq_along(prideprejudice), text = prideprejudice) |>
+  mutate(chapter = cumsum(str_detect(text, regex("^chapter ", ignore_case = TRUE)))) |>
+  unnest_tokens(word, text) |>
+  mutate(word_number = row_number()) |>
+  anti_join(stop_words, by = "word") |>
+  filter(!str_detect(word, "^\\d+$")) |>
+  inner_join(get_sentiments("bing"), by = "word", relationship = "many-to-many") |>
+  count(sentiment, word, sort = TRUE) |>
+  slice_max(n, n = 5, by = sentiment)
+```
+
+###
+
+"Miss" is the most common negative word, with 283 uses, because Austen uses it as a title, as in "Miss Bennet." A lexicon built for one kind of text can mislabel words in another.
+
+### Exercise 9
+
+Change the code to drop "miss", split the novel into pages of 300 words using `word_number`, and score each page by its average sentiment, counting positive words as 1 and negative words as -1. Summarize the page scores. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: sentiment-in-tweets-and-pride-and-prejudice-9
+#| echo: false
+learnr2::question(
+  "Change the code to drop \"miss\", split the novel into pages of 300 words using word_number, and score each page by its average sentiment, counting positive words as 1 and negative words as -1. Summarize the page scores. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: sentiment-in-tweets-and-pride-and-prejudice-9-answer
 #| echo: true
 tibble(line = seq_along(prideprejudice), text = prideprejudice) |>
   mutate(chapter = cumsum(str_detect(text, regex("^chapter ", ignore_case = TRUE)))) |>
@@ -1018,19 +1068,19 @@ tibble(line = seq_along(prideprejudice), text = prideprejudice) |>
 
 ###
 
-Dividing 122,204 words by 300 words per page yields 408 pages, every one of which contains at least one `"bing"` word, with a mean page score of `0.0874` (more than double the `0.0419` mean when `"miss"` is left in) and 57.8% (`236` of `408`) of pages scoring strictly above zero. Auditing top lexicon matches before aggregating prevents a single domain-specific homograph from biasing an entire document.
+The 408 pages have a mean score of 0.0874, about double the mean with "miss" left in. Checking a lexicon's most common matches before averaging keeps one misread word from biasing a whole book.
 
-### Exercise 9
+### Exercise 10
 
-Replace the final overall `summarize()` so that per `page` you keep `avg_sentiment = mean(score)`, `n_words = n()`, and `chapter = first(chapter)`, filter to pages with at least 20 sentiment words (`n_words >= 20`), and display the 6 lowest-scoring pages sorted by `avg_sentiment`. Render.
+Change the code to show the 6 lowest-scoring pages among those with at least 20 sentiment words, along with each page's chapter. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: sentiment-in-tweets-and-pride-and-prejudice-9
+#| label: sentiment-in-tweets-and-pride-and-prejudice-10
 #| echo: false
 learnr2::question(
-  "Replace the final overall summarize() so that per page you keep avg_sentiment = mean(score), n_words = n(), and chapter = first(chapter), filter to pages with at least 20 sentiment words (n_words >= 20), and display the 6 lowest-scoring pages sorted by avg_sentiment. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code to show the 6 lowest-scoring pages among those with at least 20 sentiment words, along with each page's chapter. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1039,7 +1089,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: sentiment-in-tweets-and-pride-and-prejudice-9-answer
+#| label: sentiment-in-tweets-and-pride-and-prejudice-10-answer
 #| echo: true
 tibble(line = seq_along(prideprejudice), text = prideprejudice) |>
   mutate(chapter = cumsum(str_detect(text, regex("^chapter ", ignore_case = TRUE)))) |>
@@ -1065,19 +1115,19 @@ tibble(line = seq_along(prideprejudice), text = prideprejudice) |>
 
 ###
 
-The lowest-scoring pages map directly onto the novel's major crises: pages 198 (`-0.615`) and 200 (`-0.565`) sit in Chapter 34, when Elizabeth rejects Mr. Darcy's disastrous first proposal, while page 218 (`-0.600`) sits in Chapter 36 as she reads his letter. Page 284 (`-0.524`) marks Chapter 46, when news arrives that Lydia has eloped with Wickham.
+The darkest pages fall at the novel's crises, such as Chapter 34, where Elizabeth rejects Mr. Darcy's first proposal, and Chapter 46, where Lydia elopes with Wickham.
 
-### Exercise 10
+### Exercise 11
 
-Replace the final filter and sort so that all 408 pages are plotted with `page` on the x-axis and `avg_sentiment` on the y-axis as semi-transparent points (`alpha = 0.35`) overlaid with a LOESS smooth curve (`method = "loess"`, `formula = y ~ x`). Render.
+Change the code to plot every page's score against its page number, as faint points with a smooth curve through them. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: sentiment-in-tweets-and-pride-and-prejudice-10
+#| label: sentiment-in-tweets-and-pride-and-prejudice-11
 #| echo: false
 learnr2::question(
-  "Replace the final filter and sort so that all 408 pages are plotted with page on the x-axis and avg_sentiment on the y-axis as semi-transparent points (alpha = 0.35) overlaid with a LOESS smooth curve (method = \"loess\", formula = y ~ x). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code to plot every page's score against its page number, as faint points with a smooth curve through them. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1088,7 +1138,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: sentiment-in-tweets-and-pride-and-prejudice-10-answer
+#| label: sentiment-in-tweets-and-pride-and-prejudice-11-answer
 #| echo: true
 #| fig-alt: "Scatterplot of average sentiment score from -1 to 1 across 408 300-word pages of Pride and Prejudice, overlaid with a smooth blue LOESS curve and gray ribbon. Individual page points scatter widely between -1 and 1, while the broad smoother starts near 0.18, dips slightly below 0 around pages 250 to 310, and rises back above 0.10 by page 408."
 tibble(line = seq_along(prideprejudice), text = prideprejudice) |>
@@ -1109,19 +1159,19 @@ tibble(line = seq_along(prideprejudice), text = prideprejudice) |>
 
 ###
 
-Single-page averages bounce noisily between `-1` and `+1`, while the smoother reveals an overall U-shaped arc from `+0.18` in the opening chapters down below `0` near page 280 and back up to `+0.12` at the close. With the default smoothing span of `0.75`, however, the curve blurs Darcy's failed mid-book proposal and Lydia's later elopement into a single wide trough.
+Single pages swing between strongly negative and strongly positive, but the curve shows a broad dip below zero near page 280. The default smoothing blurs Darcy's proposal and Lydia's elopement into one wide trough.
 
-### Exercise 11
+### Exercise 12
 
-Improve the plot. Add a dashed horizontal line at `0`, color the page points by whether `avg_sentiment > 0` without a legend, and tighten the LOESS smoother (`span = 0.3`, `color = "navy"`, `se = FALSE`) so it follows the novel's plot turns. Add a title, human-readable axis labels, a subtitle summarizing the narrative arc, and a caption naming the source and page definition. Give the plot a minimal theme. Render.
+Improve the plot. Add a dashed line at zero, color the points by whether the page is positive, and make the curve follow the story's turns more closely. Add a title, axis labels, a subtitle stating the main finding, and a caption naming the source. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: sentiment-in-tweets-and-pride-and-prejudice-11
+#| label: sentiment-in-tweets-and-pride-and-prejudice-12
 #| echo: false
 learnr2::question(
-  "Improve the plot. Add a dashed horizontal line at 0, color the page points by whether avg_sentiment > 0 without a legend, and tighten the LOESS smoother (span = 0.3, color = \"navy\", se = FALSE) so it follows the novel's plot turns. Add a title, human-readable axis labels, a subtitle summarizing the narrative arc, and a caption naming the source and page definition. Give the plot a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Add a dashed line at zero, color the points by whether the page is positive, and make the curve follow the story's turns more closely. Add a title, axis labels, a subtitle stating the main finding, and a caption naming the source. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1132,7 +1182,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: sentiment-in-tweets-and-pride-and-prejudice-11-answer
+#| label: sentiment-in-tweets-and-pride-and-prejudice-12-answer
 #| echo: true
 #| fig-alt: "Scatterplot and LOESS curve (span 0.3) of average Bing sentiment across 408 300-word pages of Jane Austen's Pride and Prejudice, with a dashed zero line separating net-positive and net-negative pages. The navy trend stays positive through page 180, dips below zero twice near page 220 and page 300, and climbs back above 0.11 at the end."
 tibble(line = seq_along(prideprejudice), text = prideprejudice) |>
@@ -1162,13 +1212,38 @@ tibble(line = seq_along(prideprejudice), text = prideprejudice) |>
 
 ###
 
-Lowering `span` to `0.3` separates the novel's two distinct crises cleanly: the navy trend drops to `-0.12` around page 220 (Darcy's first proposal and letter), rebounds to `+0.13` near page 260 (Elizabeth's visit to Pemberley), plunges again to `-0.12` around page 300 (Lydia's elopement), and finishes above `+0.11` as Jane and Elizabeth marry. Simple word-level sentiment scores recover a 200-year-old novel's plot structure once stop words and domain false positives like `"miss"` are removed.
+With less smoothing, the curve shows two separate dips below zero, near page 220 for Darcy's proposal and near page 300 for Lydia's elopement. Simple word scores recover the shape of a 200-year-old novel's plot.
+
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: sentiment-in-tweets-and-pride-and-prejudice-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The plot shows the average sentiment of each 300-word page of *Pride and Prejudice*, with a smooth curve through the pages. The tone stays warm early on, dips below zero during Darcy's failed proposal and Lydia's elopement, and rebounds for the closing engagements.
+
+###
+
+Word-by-word scores miss sarcasm and negation, such as "not happy." Over hundreds of pages, they still reveal the shifts in tone.
 
 ## Summary
 
-This tutorial covered [Chapter 17: Text analysis](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/text-analysis.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how to convert free-form text into tidy word tables with **tidytext** to compare Android and iPhone campaign tweets from **dslabs**, and how to join sentiment lexicons to measure emotional tone across campaign tweets and **janeaustenr** novels.
+This tutorial covered [Chapter 17: Text analysis](https://rafalab.dfci.harvard.edu/dsbook-part-1/wrangling/text-analysis.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You turned text into tidy tables of words with **tidytext**, compared the words of Android and iPhone campaign tweets, and scored the tone of the tweets and of *Pride and Prejudice*.
 
-To explore n-grams, document-term matrices, and topic modeling in R, read [*Text Mining with R: A Tidy Approach*](https://www.tidytextmining.com/) by Julia Silge and David Robinson. For vignettes on tokenizing and sentiment joins, read [Introduction to tidytext](https://juliasilge.github.io/tidytext/articles/tidytext.html) on the **tidytext** package website.
+For n-grams and topic models, read [*Text Mining with R: A Tidy Approach*](https://www.tidytextmining.com/) by Julia Silge and David Robinson. For more on tokens and lexicons, read [Introduction to tidytext](https://juliasilge.github.io/tidytext/articles/tidytext.html).
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1196,7 +1271,7 @@ https://github.com/your-github-username/text-analysis/blob/main/analysis.qmd
 
 ###
 
-Keeping one self-contained pipeline per graphic in `analysis.qmd` means any reader who clones your repository can reproduce both text analyses from the raw package datasets in seconds. Notice how both analyses relied on the same three **tidytext** building blocks: tokenizing free text into one row per word, filtering uninformative tokens, and comparing relative frequencies across groups or time.
+Both analyses used the same three steps: split text into one word per row, filter out uninformative words, and compare how often words appear across groups or over time.
 
 ### Exercise 2
 
@@ -1226,7 +1301,7 @@ https://your-github-username.github.io/text-analysis/
 
 ###
 
-Word-by-word summaries trade grammatical context for scale, missing sarcasm or multi-word negation on single sentences while still uncovering systematic shifts across thousands of tweets or hundreds of book pages. Whenever you apply a general-purpose lexicon to a new domain, always check its most frequent matches first so titles like `"Miss"` or idioms like `"Don't miss"` do not quietly skew your conclusions.
+Before you apply a general-purpose lexicon to new text, check its most common matches, so that words like "Miss" do not skew your conclusions.
 
 ## Your Answers
 

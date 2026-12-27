@@ -30,7 +30,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 2: R basics](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/R-basics.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how R stores values in objects, evaluates functions, and organizes datasets in data frames, factors, lists, and matrices, and how vector arithmetic, sorting, and logical indexing turn raw 2010 gun homicide counts from **[dslabs](https://cran.r-project.org/package=dslabs)** into state murder rates.
+This tutorial covers [Chapter 2: R basics](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/R-basics.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how R stores data in objects, vectors, and data frames, and turn 2010 gun murder counts from **[dslabs](https://cran.r-project.org/package=dslabs)** into state murder rates. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -68,7 +68,7 @@ analysis_files
 
 ###
 
-The US is a large and diverse country with 50 very different states as well as the District of Columbia. California has a larger population than Canada, and 20 US states have populations larger than that of Norway, so national headlines hide wide differences in safety from state to state.
+The US is a large and diverse country with 50 very different states as well as the District of Columbia. California has a larger population than Canada, and 20 US states have populations larger than that of Norway.
 
 ### Exercise 2
 
@@ -97,15 +97,15 @@ library(scales)
 
 ###
 
-Once you define variables, the data analysis process can usually be described as a series of functions applied to the data. Prebuilt functions and datasets from packages such as **dslabs** do not appear in your workspace until you define objects from them, yet they are available for immediate use.
+Prebuilt functions and datasets from packages such as **dslabs** are available as soon as the package is loaded, even though they do not appear in your workspace.
 
 ## Objects and data types
 
-This topic introduces objects, the workspace, prebuilt functions, and R's core data structures: data frames, factors, lists, and matrices. It uses them to inspect the 2010 US gun murders dataset and plot how gun homicides scale with state population.
+This section covers objects, functions, and R's main data structures, and ends with a plot of gun murders against state population.
 
 ### Exercise 1
 
-Start a new chunk that defines `coef_a <- 1`, `coef_b <- 1`, and `coef_c <- -1` for the quadratic equation $x^2 + x - 1 = 0$. Below those assignments, compute both roots using the quadratic formula with `sqrt()`, and call `ls()` to list the objects in the workspace. Render.
+Start a new chunk that stores the coefficients of the quadratic equation $x^2 + x - 1 = 0$ as objects, computes both roots, and lists the objects in the workspace. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -113,7 +113,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: objects-and-data-types-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk that defines coef_a <- 1, coef_b <- 1, and coef_c <- -1 for the quadratic equation x^2 + x - 1 = 0. Below those assignments, compute both roots using the quadratic formula with sqrt(), and call ls() to list the objects in the workspace. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that stores the coefficients of the quadratic equation x^2 + x - 1 = 0 as objects, computes both roots, and lists the objects in the workspace. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -135,11 +135,11 @@ ls()
 
 ###
 
-We use the term *object* to describe values and functions stored in R, and `<-` assigns values to variable names in your workspace. Naming the coefficients `coef_a`, `coef_b`, and `coef_c` avoids conflicting with the built-in `c()` function and gives the two roots `0.618034` and `-1.618034`.
+An *object* is a value or function stored in R under a name. Naming the coefficients `coef_a`, `coef_b`, and `coef_c` avoids a clash with the built-in `c()` function, and the two roots are 0.618034 and -1.618034.
 
 ### Exercise 2
 
-Replace the code in the working chunk to evaluate `log(8)`, `log(8, base = 2)`, and `log10(sqrt(100))`, and then compute the sum of the integers from 1 through 1,000 in two ways: with the formula `n * (n + 1) / 2` (for `n <- 1000`) and with `sum(seq(1, n))`. Render.
+Replace the code so that it computes the log of 8 in base e and in base 2, the base-10 log of the square root of 100, and the sum of the integers from 1 to 1,000. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -147,7 +147,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: objects-and-data-types-2
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to evaluate log(8), log(8, base = 2), and log10(sqrt(100)), and then compute the sum of the integers from 1 through 1,000 in two ways: with the formula n * (n + 1) / 2 (for n <- 1000) and with sum(seq(1, n)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it computes the log of 8 in base e and in base 2, the base-10 log of the square root of 100, and the sum of the integers from 1 to 1,000. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -169,11 +169,11 @@ sum(seq(1, n))
 
 ###
 
-Optional arguments have default values assigned with `=`, so `log(8)` uses the natural base `exp(1)` to return `2.079442`, whereas `log(8, base = 2)` returns `3`. Nested function calls are evaluated from the inside out, giving `1` for `log10(sqrt(100))` and `500500` for both `n * (n + 1) / 2` and `sum(seq(1, n))`.
+Optional arguments have default values, so `log(8)` uses base e to return 2.079442, while `log(8, base = 2)` returns 3. Nested function calls are evaluated from the inside out.
 
 ### Exercise 3
 
-Replace the code in the working chunk to check `class(murders)`, examine the structure of `murders` with `str(murders)`, and display its first six rows with `head(murders)`. Render.
+Replace the code so that it shows the class of `murders`, its structure, and its first six rows. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -181,7 +181,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: objects-and-data-types-3
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to check class(murders), examine the structure of murders with str(murders), and display its first six rows with head(murders). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it shows the class of murders, its structure, and its first six rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -199,11 +199,11 @@ head(murders)
 
 ###
 
-The most common way of storing a dataset in R is in a *data frame*, a table where rows represent observations and columns represent variables of different types. Here `murders` has 51 rows (the 50 states plus DC) and five columns, starting with Alabama at 4,779,736 residents and 135 gun murders in 2010.
+A *data frame* is a table whose rows are observations and whose columns are variables of different types. `murders` has 51 rows, the 50 states plus DC, and five columns.
 
 ### Exercise 4
 
-Replace the code in the working chunk to list the column names of `murders` with `names(murders)`, extract the state abbreviations into `a` using `murders$abb` and into `b` using `murders[["abb"]]`, and check `class(a)`, `length(a)`, and `identical(a, b)`. Render.
+Replace the code so that it lists the column names of `murders` and pulls out the state abbreviations, `abb`, in two different ways. Show the class and length of the result, and check that the two ways agree. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -211,7 +211,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: objects-and-data-types-4
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to list the column names of murders with names(murders), extract the state abbreviations into a using murders$abb and into b using murders[[\"abb\"]], and check class(a), length(a), and identical(a, b). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it lists the column names of murders and pulls out the state abbreviations, abb, in two different ways. Show the class and length of the result, and check that the two ways agree. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -232,11 +232,11 @@ identical(a, b)
 
 ###
 
-The accessor operator `$` extracts a column vector while preserving the exact row order of the data table, returning a `"character"` vector of length 51 for `murders$abb`. Double square brackets extract the same column by name, so `identical(a, b)` evaluates to `TRUE`.
+The accessor `$` extracts a column as a vector in the same row order as the table, here a character vector of length 51. Double square brackets extract the same column by name, so the two results are identical.
 
 ### Exercise 5
 
-Replace the code in the working chunk to check `class(murders$population)`, test whether 3 equals 2 with `z <- 3 == 2` followed by `z` and `class(z)`, and subset `murders` by position using `murders[25, 1]` and `murders[2:3, ]`. Render.
+Replace the code so that it shows the class of `population`, tests whether 3 equals 2, and pulls out row 25, column 1, and then rows 2 and 3 of `murders`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -244,7 +244,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: objects-and-data-types-5
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to check class(murders$population), test whether 3 equals 2 with z <- 3 == 2 followed by z and class(z), and subset murders by position using murders[25, 1] and murders[2:3, ]. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it shows the class of population, tests whether 3 equals 2, and pulls out row 25, column 1, and then rows 2 and 3 of murders. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -265,11 +265,11 @@ murders[2:3, ]
 
 ###
 
-By default, numbers in R are assigned class `"numeric"` even when they are whole counts, while relational operators such as `==` test equality and return a `"logical"` value (`FALSE` for `3 == 2`). Single square brackets index rows and columns of a data frame, returning `"Mississippi"` at `murders[25, 1]` and the full rows for Alaska and Arizona at `murders[2:3, ]`.
+Numbers in R have class `"numeric"` even when they are whole counts, while `==` tests equality and returns a `"logical"` value. Single square brackets pick rows and columns of a data frame by position.
 
 ### Exercise 6
 
-Replace the code in the working chunk to check `class(murders$region)`, inspect its category names with `levels(murders$region)`, count the regions in one line with `length(levels(murders$region))`, and count how many states belong to each region with `table(murders$region)`. Render.
+Replace the code so that it shows the class of `region`, its categories, how many categories there are, and how many states fall in each. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -277,7 +277,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: objects-and-data-types-6
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to check class(murders$region), inspect its category names with levels(murders$region), count the regions in one line with length(levels(murders$region)), and count how many states belong to each region with table(murders$region). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it shows the class of region, its categories, how many categories there are, and how many states fall in each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -296,11 +296,11 @@ table(murders$region)
 
 ###
 
-Factors store categorical data by keeping integer codes mapped to character labels called *levels*. The `region` factor defines 4 regions ordered from east to west in `murders`, with `table()` counting 9 states in the Northeast, 17 jurisdictions in the South, 12 in North Central, and 13 in the West.
+A *factor* stores categorical data as integer codes mapped to labels called *levels*. The `region` factor has 4 levels, with 9 states in the Northeast and 17 jurisdictions in the South.
 
 ### Exercise 7
 
-Replace the code in the working chunk to reorder `murders$region` by the sum of `murders$total` within each region using `reorder(murders$region, murders$total, FUN = sum)`. Print `levels()` of that reordered factor and print the regional murder totals with `tapply(murders$total, murders$region, sum)`. Render.
+Replace the code so that it reorders the levels of `region` by each region's total gun murders, prints the new order, and prints the murder total for each region. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -308,7 +308,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: objects-and-data-types-7
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to reorder murders$region by the sum of murders$total within each region using reorder(murders$region, murders$total, FUN = sum). Print levels() of that reordered factor and print the regional murder totals with tapply(murders$total, murders$region, sum). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it reorders the levels of region by each region's total gun murders, prints the new order, and prints the murder total for each region. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -326,11 +326,11 @@ tapply(murders$total, murders$region, sum)
 
 ###
 
-The function `reorder()` changes the order of a factor's levels according to a summary computed on a numeric vector. Ordering by `sum` arranges the levels as `"Northeast"`, `"North Central"`, `"West"`, and `"South"`, matching regional gun homicide totals of 1,469, 1,828, 1,911, and 4,195.
+The function `reorder()` changes the order of a factor's levels using a summary of a numeric vector. Ordered by total gun murders, the Northeast comes first with 1,469 and the South last with 4,195.
 
 ### Exercise 8
 
-Replace the code in the working chunk to create a list named `record` holding `name = "John Doe"`, `student_id = 1234`, `grades = c(95, 82, 91, 97, 93)`, and `final_grade = "A"`. Below it, check `class(record)` and extract entries with `record$student_id`, `record[["student_id"]]`, and `record[[3]]`. Render.
+Replace the code so that it creates a list named `record` with a student's name, `"John Doe"`, ID 1234, grades 95, 82, 91, 97, and 93, and final grade `"A"`. Show its class, then pull out the ID by name and the grades by position. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -338,7 +338,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: objects-and-data-types-8
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to create a list named record holding name = \"John Doe\", student_id = 1234, grades = c(95, 82, 91, 97, 93), and final_grade = \"A\". Below it, check class(record) and extract entries with record$student_id, record[[\"student_id\"]], and record[[3]]. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it creates a list named record with a student's name, \"John Doe\", ID 1234, grades 95, 82, 91, 97, and 93, and final grade \"A\". Show its class, then pull out the ID by name and the grades by position. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -363,11 +363,11 @@ record[[3]]
 
 ###
 
-Data frames are a special case of *lists*, which can store any combination of types and lengths in one object. Both `record$student_id` and `record[["student_id"]]` return `1234`, while numeric indexing with `record[[3]]` — the only method that works on unnamed lists — extracts the five-number `grades` vector.
+Data frames are a special case of *lists*, which can hold any mix of types and lengths in one object. Numeric indexing, as in `record[[3]]`, is the only way to extract from a list without names.
 
 ### Exercise 9
 
-Replace the code in the working chunk to build a 4-row by 3-column matrix `mat <- matrix(1:12, 4, 3)`, print `mat`, extract `mat[2, 3]` and the entire second row `mat[2, ]`, and convert the submatrix `mat[1:2, 2:3]` into a data frame with `as.data.frame()`. Render.
+Replace the code so that it builds a 4-by-3 matrix of the numbers 1 to 12 and prints it. Pull out row 2, column 3, and the whole of row 2, and turn its top-right 2-by-2 block into a data frame. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -375,7 +375,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: objects-and-data-types-9
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to build a 4-row by 3-column matrix mat <- matrix(1:12, 4, 3), print mat, extract mat[2, 3] and the entire second row mat[2, ], and convert the submatrix mat[1:2, 2:3] into a data frame with as.data.frame(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it builds a 4-by-3 matrix of the numbers 1 to 12 and prints it. Pull out row 2, column 3, and the whole of row 2, and turn its top-right 2-by-2 block into a data frame. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -395,11 +395,11 @@ as.data.frame(mat[1:2, 2:3])
 
 ###
 
-Matrices are two-dimensional like data frames, except all entries in a matrix must have the same type so R can perform matrix algebra on them. Filling `1:12` down the three columns places `10` at `mat[2, 3]`, returns the vector `2 6 10` for `mat[2, ]`, and turns `mat[1:2, 2:3]` into a two-column data frame named `V1` and `V2`.
+All entries in a matrix must have the same type, which lets R do matrix algebra on them. Filling 1 to 12 down the columns puts 10 in row 2, column 3.
 
 ### Exercise 10
 
-Replace the code in the working chunk with a **[ggplot2](https://ggplot2.tidyverse.org/)** scatterplot of `total` gun murders against `population` in `murders`, colored by `region`, using base-10 logarithmic scales on both axes so small states do not bunch up near zero. Render.
+Replace the code with a **[ggplot2](https://ggplot2.tidyverse.org/)** scatterplot of `total` gun murders against `population` in `murders`, colored by `region`, with log scales on both axes. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -407,7 +407,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: objects-and-data-types-10
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk with a ggplot2 scatterplot of total gun murders against population in murders, colored by region, using base-10 logarithmic scales on both axes so small states do not bunch up near zero. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a ggplot2 scatterplot of total gun murders against population in murders, colored by region, with log scales on both axes. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -430,11 +430,11 @@ murders |>
 
 ###
 
-Twenty-nine of the 51 states and DC have populations below 5 million, so a linear x-axis crowds more than half the data into the far-left corner. Plotting on base-10 log scales spreads those smaller states evenly and shows a tight linear relationship between log population and log gun homicides.
+Twenty-nine of the 51 jurisdictions have populations below 5 million, so a linear axis would crowd more than half the points into one corner. Log scales spread the small states out and show a tight straight-line relationship.
 
 ### Exercise 11
 
-Improve the plot. Reorder `region` by total gun murders with `reorder()`, add state abbreviations `abb` nudged slightly right of each point, and format both log-10 axes with `label_comma()`. Add a title, a takeaway subtitle naming the relationship and the high outlier, human-readable axis and legend labels, a source caption, and `theme_minimal()`. Render.
+Improve the plot. Label each point with its state abbreviation, order the regions by total gun murders, and use comma-formatted axis labels. Add a title, a subtitle with the takeaway, axis and legend labels, a caption, and a theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -442,7 +442,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: objects-and-data-types-11
 #| echo: false
 learnr2::question(
-  "Improve the plot. Reorder region by total gun murders with reorder(), add state abbreviations abb nudged slightly right of each point, and format both log-10 axes with label_comma(). Add a title, a takeaway subtitle naming the relationship and the high outlier, human-readable axis and legend labels, a source caption, and theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Label each point with its state abbreviation, order the regions by total gun murders, and use comma-formatted axis labels. Add a title, a subtitle with the takeaway, axis and legend labels, a caption, and a theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -476,9 +476,34 @@ murders |>
 
 ###
 
-Across every region, states with ten times the population experience roughly ten times as many gun murders, stretching from Vermont (2 murders) to California (1,257 murders). Yet DC sits far above states of similar population such as Wyoming (5 murders) and Vermont, showing why we need per-capita murder rates rather than raw totals.
+States with ten times the population have roughly ten times as many gun murders, from Vermont with 2 to California with 1,257. DC sits far above states of similar size, which is why per-capita rates are more useful than raw totals.
 
 ### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: objects-and-data-types-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic plots 2010 gun murders against population for each state, on log scales. Murders rise in step with population, from Vermont with 2 to California with 1,257. DC stands out, with 99 murders among 601,723 residents.
+
+###
+
+On a log scale, equal distances stand for equal ratios, so moving the same distance along an axis always multiplies the value by the same amount.
+
+### Exercise 13
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -489,7 +514,7 @@ Plot gun murders against state population
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: objects-and-data-types-12
+#| label: objects-and-data-types-13
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Plot gun murders against state population In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -508,15 +533,15 @@ learnr2::question(
 
 ###
 
-Saving your analysis in a Quarto document tracked with Git lets you modify variables or refine plots without retyping earlier steps. Unlike saving an unnamed R workspace image when quitting R, a committed script rebuilds every result cleanly from scratch.
+Keeping your analysis in a committed Quarto document lets you change a variable or refine a plot without retyping earlier steps. Unlike a saved R workspace, the script rebuilds every result from scratch.
 
 ## Vectors and indexing
 
-In R, the most basic objects available to store data are vectors, and each column of a data frame is a vector. This topic creates, coerces, sorts, rescales, and indexes vectors to compare per-capita gun murder rates across US states and regions.
+In R, the most basic objects available to store data are vectors, and each column of a data frame is a vector. This section uses vectors to compare gun murder rates across states and regions.
 
 ### Exercise 1
 
-Start a new chunk. Use `c()` to create `temp` with the average January high temperatures `35, 88, 42, 84, 81, 30` (in degrees Fahrenheit) and `city` with `"Beijing"`, `"Lagos"`, `"Paris"`, `"Rio de Janeiro"`, `"San Juan"`, and `"Toronto"`. Assign `names(temp) <- city`, then subset `temp[1:3]` and `temp[c("Paris", "San Juan")]`. Render.
+Start a new chunk that creates a vector `temp` of average January high temperatures, 35, 88, 42, 84, 81, and 30 degrees Fahrenheit, named for Beijing, Lagos, Paris, Rio de Janeiro, San Juan, and Toronto. Pull out the first three entries, then Paris and San Juan by name. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -524,7 +549,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: vectors-and-indexing-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk. Use c() to create temp with the average January high temperatures 35, 88, 42, 84, 81, 30 (in degrees Fahrenheit) and city with \"Beijing\", \"Lagos\", \"Paris\", \"Rio de Janeiro\", \"San Juan\", and \"Toronto\". Assign names(temp) <- city, then subset temp[1:3] and temp[c(\"Paris\", \"San Juan\")]. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that creates a vector temp of average January high temperatures, 35, 88, 42, 84, 81, and 30 degrees Fahrenheit, named for Beijing, Lagos, Paris, Rio de Janeiro, San Juan, and Toronto. Pull out the first three entries, then Paris and San Juan by name. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -544,11 +569,11 @@ temp[c("Paris", "San Juan")]
 
 ###
 
-The function `c()` stands for *concatenate*, and quotes tell R that `"Paris"` is a character string rather than a variable name in your workspace. Adding `names(temp)` leaves `temp` numeric while allowing subsetting either by position with `1:3` or by name to retrieve `42` for Paris and `81` for San Juan.
+The function `c()` stands for *concatenate*, and quotes tell R that `"Paris"` is a character string, not a variable name. Naming the entries lets you subset by position or by name, giving 42 for Paris and 81 for San Juan.
 
 ### Exercise 2
 
-Replace the code in the working chunk to check `class(1:10)`, `class(seq(1, 10, 0.5))`, and `class(1L)`, and compute how many numbers are in the sequence from 6 to at most 55 in steps of `4 / 7` using `length(seq(6, 55, 4 / 7))`. Render.
+Replace the code so that it shows the class of `1:10`, of a sequence from 1 to 10 in steps of 0.5, and of `1L`. Then count the numbers in the sequence from 6 to 55 in steps of 4/7. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -556,7 +581,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: vectors-and-indexing-2
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to check class(1:10), class(seq(1, 10, 0.5)), and class(1L), and compute how many numbers are in the sequence from 6 to at most 55 in steps of 4 / 7 using length(seq(6, 55, 4 / 7)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it shows the class of 1:10, of a sequence from 1 to 10 in steps of 0.5, and of 1L. Then count the numbers in the sequence from 6 to 55 in steps of 4/7. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -575,11 +600,11 @@ length(seq(6, 55, 4 / 7))
 
 ###
 
-Integer sequences created with `1:10` have class `"integer"` because they are commonly used to index vectors, whereas non-integer steps in `seq(1, 10, 0.5)` produce class `"numeric"`. Appending `L` in `1L` forces integer storage for a single number, and `seq(6, 55, 4 / 7)` generates `86` values without exceeding 55.
+Sequences made with `1:10` have class `"integer"`, while a sequence in steps of 0.5 has class `"numeric"`. Adding `L`, as in `1L`, stores a single number as an integer.
 
 ### Exercise 3
 
-Replace the code in the working chunk to assign `x <- c(1, "canada", 3)`, print `x` and `class(x)`, and then explicitly coerce `c("1", "3", "5")` to integers with `as.integer()`. Render.
+Replace the code so that it makes a vector of `1`, `"canada"`, and `3`, and shows it and its class. Then convert the strings `"1"`, `"3"`, and `"5"` to integers. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -587,7 +612,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: vectors-and-indexing-3
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to assign x <- c(1, \"canada\", 3), print x and class(x), and then explicitly coerce c(\"1\", \"3\", \"5\") to integers with as.integer(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it makes a vector of 1, \"canada\", and 3, and shows it and its class. Then convert the strings \"1\", \"3\", and \"5\" to integers. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -606,42 +631,36 @@ as.integer(c("1", "3", "5"))
 
 ###
 
-*Coercion* is an attempt by R to be flexible with data types: because every element of an atomic vector must share one type, `c(1, "canada", 3)` silently turns `1` and `3` into `"1"` and `"3"` without a warning. Explicit conversion functions such as `as.integer()` and `as.numeric()` turn character digits back into numbers when imported tables store counts as text.
+Every entry of a vector must share one type, so R silently *coerces* 1 and 3 into the strings `"1"` and `"3"`. Functions such as `as.integer()` convert strings of digits back into numbers.
 
 ### Exercise 4
 
-Replace the code in the working chunk to evaluate `mean(na_example)` on the `na_example` vector from **dslabs**, count its missing entries with `sum(is.na(na_example))`, and compute the mean of its non-missing entries by indexing with `!is.na(na_example)`. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, what is coercion?
 
 ```{r}
 #| label: vectors-and-indexing-4
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to evaluate mean(na_example) on the na_example vector from dslabs, count its missing entries with sum(is.na(na_example)), and compute the mean of its non-missing entries by indexing with !is.na(na_example). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, what is coercion?",
   type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
   show_text = FALSE
 )
 ```
 
 ###
 
-```{r}
-#| label: vectors-and-indexing-4-answer
-#| echo: true
-mean(na_example)
-ind <- is.na(na_example)
-sum(ind)
-mean(na_example[!ind])
-```
+Coercion is R changing the type of some values so that every entry of a vector has the same type. In `c(1, "canada", 3)`, the numbers 1 and 3 become the strings `"1"` and `"3"`.
 
 ###
 
-Missing or unconvertible values are stored as `NA` ("not available"), causing `mean(na_example)` to return `NA`. Because `sum()` coerces `TRUE` to `1` and `FALSE` to `0`, `sum(is.na(na_example))` counts `145` missing entries out of 1,000, and negating that index with `!` gives a mean of `2.301754` across the 855 observed counts.
+When a string cannot be converted to a number, R stores the result as `NA`, which stands for not available.
 
 ### Exercise 5
 
-Replace the code in the working chunk to print `head(sort(murders$total))` and `tail(sort(murders$total))`, then store `ind <- order(murders$total)` and print `head(murders$abb[ind])` and `tail(murders$abb[ind])`. Render.
+Replace the code so that it takes the mean of `na_example` from **dslabs**, counts its missing entries, and then takes the mean of only the entries that are not missing. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -649,7 +668,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: vectors-and-indexing-5
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to print head(sort(murders$total)) and tail(sort(murders$total)), then store ind <- order(murders$total) and print head(murders$abb[ind]) and tail(murders$abb[ind]). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it takes the mean of na_example from dslabs, counts its missing entries, and then takes the mean of only the entries that are not missing. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -659,6 +678,37 @@ learnr2::question(
 
 ```{r}
 #| label: vectors-and-indexing-5-answer
+#| echo: true
+mean(na_example)
+ind <- is.na(na_example)
+sum(ind)
+mean(na_example[!ind])
+```
+
+###
+
+Missing values are stored as `NA`, so the plain mean is `NA` too. Summing a logical vector counts its `TRUE` values, which shows 145 missing entries out of 1,000.
+
+### Exercise 6
+
+Replace the code so that it shows the six smallest and six largest values of `total`, and then the abbreviations of the states with the fewest and the most gun murders. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: vectors-and-indexing-6
+#| echo: false
+learnr2::question(
+  "Replace the code so that it shows the six smallest and six largest values of total, and then the abbreviations of the states with the fewest and the most gun murders. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: vectors-and-indexing-6-answer
 #| echo: true
 head(sort(murders$total))
 tail(sort(murders$total))
@@ -670,19 +720,19 @@ tail(murders$abb[ind])
 
 ###
 
-The function `sort()` arranges `murders$total` from `2` up to `1257`, yet strips away which state belongs to each number. Rather than sorting the values directly, `order()` returns the row indexes that sort the input vector, allowing `murders$abb[ind]` to reveal `"VT"` at the low end and `"NY"`, `"FL"`, `"TX"`, and `"CA"` at the high end.
+The function `sort()` arranges the totals from 2 to 1257 but loses which state each belongs to. `order()` returns the row indexes that sort the vector, so the same indexes can sort the state abbreviations, from `"VT"` to `"CA"`.
 
-### Exercise 6
+### Exercise 7
 
-Replace the code in the working chunk to find the state with the most gun murders using `which.max(murders$total)` and the least and most populous states using `which.min(murders$population)` and `which.max(murders$population)`. Below that, build a data frame of `state` and `rank = rank(murders$population)` and print its six least populous rows ordered by `population`. Render.
+Replace the code so that it names the state with the most gun murders and the least and most populous states. Then make a data frame of each state and its population rank, and print the six least populous. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: vectors-and-indexing-6
+#| label: vectors-and-indexing-7
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to find the state with the most gun murders using which.max(murders$total) and the least and most populous states using which.min(murders$population) and which.max(murders$population). Below that, build a data frame of state and rank = rank(murders$population) and print its six least populous rows ordered by population. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it names the state with the most gun murders and the least and most populous states. Then make a data frame of each state and its population rank, and print the six least populous. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -691,7 +741,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: vectors-and-indexing-6-answer
+#| label: vectors-and-indexing-7-answer
 #| echo: true
 murders$state[which.max(murders$total)]
 murders$state[which.min(murders$population)]
@@ -706,19 +756,19 @@ head(pop_ranks[order(murders$population), ])
 
 ###
 
-California had the most gun murders because it also has the largest population (over 37 million residents), while Wyoming is the smallest state at 563,626 residents. Unlike `order()`, `rank()` returns the rank of each entry in its original position, assigning rank 1 to Wyoming, rank 2 to DC, and rank 3 to Vermont.
+California had the most gun murders and is also the most populous state, while Wyoming is the least populous. Unlike `order()`, `rank()` returns each entry's rank in its original position.
 
-### Exercise 7
+### Exercise 8
 
-Replace the code in the working chunk to compute per-capita gun homicide rates per 100,000 residents with `murder_rate <- murders$total / murders$population * 100000` and print `mean(murder_rate)`. Below that, create a tibble of `state`, `abb`, `region`, and `rate = round(murder_rate, 2)` ordered by `murder_rate`, and print its six lowest and six highest rows. Render.
+Replace the code so that it computes `murder_rate`, each state's gun murders per 100,000 residents, and its mean. Then show the six states with the lowest rates and the six with the highest. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: vectors-and-indexing-7
+#| label: vectors-and-indexing-8
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to compute per-capita gun homicide rates per 100,000 residents with murder_rate <- murders$total / murders$population * 100000 and print mean(murder_rate). Below that, create a tibble of state, abb, region, and rate = round(murder_rate, 2) ordered by murder_rate, and print its six lowest and six highest rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it computes murder_rate, each state's gun murders per 100,000 residents, and its mean. Then show the six states with the lowest rates and the six with the highest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -727,7 +777,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: vectors-and-indexing-7-answer
+#| label: vectors-and-indexing-8-answer
 #| echo: true
 murder_rate <- murders$total / murders$population * 100000
 mean(murder_rate)
@@ -744,42 +794,11 @@ slice(rates_tbl, c(1:6, 46:51))
 
 ###
 
-Arithmetic operations on two vectors of equal length happen element by element, dividing each state's gun murders by its own population. Across all 51 jurisdictions, the mean murder rate is `2.78` per 100,000: Vermont is lowest at `0.32`, California drops out of the top ten to `3.37`, Louisiana leads the 50 states at `7.74`, and DC reaches `16.45`.
-
-### Exercise 8
-
-Replace the code in the working chunk to compute `murder_rate <- murders$total / murders$population * 100000`, create the logical vector `ind <- murder_rate <= 0.71` comparing each state against Italy's gun homicide rate of 0.71 per 100,000, count how many states qualify with `sum(ind)`, and list them with `murders$state[ind]`. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
-
-```{r}
-#| label: vectors-and-indexing-8
-#| echo: false
-learnr2::question(
-  "Replace the code in the working chunk to compute murder_rate <- murders$total / murders$population * 100000, create the logical vector ind <- murder_rate <= 0.71 comparing each state against Italy's gun homicide rate of 0.71 per 100,000, count how many states qualify with sum(ind), and list them with murders$state[ind]. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{r}
-#| label: vectors-and-indexing-8-answer
-#| echo: true
-murder_rate <- murders$total / murders$population * 100000
-ind <- murder_rate <= 0.71
-sum(ind)
-murders$state[ind]
-```
-
-###
-
-Comparing a vector to a single number tests every entry and returns a logical vector of `TRUE` and `FALSE` values that can directly index another vector of the same length. Five US states — Hawaii, Iowa, New Hampshire, North Dakota, and Vermont — had 2010 gun murder rates at or below 0.71 per 100,000.
+Arithmetic on two vectors of the same length happens element by element, so each state's murders are divided by its own population. Vermont has the lowest rate, 0.32 per 100,000, and DC the highest, 16.45.
 
 ### Exercise 9
 
-Replace the code in the working chunk to combine `safe <- murder_rate <= 1` and `west <- murders$region == "West"` with `&`. Print a tibble of `state`, `abb`, `population`, `total`, and `rate = round(murder_rate, 2)` for the states where `safe & west` is `TRUE`, and print `table(murders$region[safe])` to count all low-rate states by region. Render.
+Replace the code so that it computes `murder_rate` and finds the states at or below Italy's gun murder rate of 0.71 per 100,000. Count them and list them. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -787,7 +806,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: vectors-and-indexing-9
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to combine safe <- murder_rate <= 1 and west <- murders$region == \"West\" with &. Print a tibble of state, abb, population, total, and rate = round(murder_rate, 2) for the states where safe & west is TRUE, and print table(murders$region[safe]) to count all low-rate states by region. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it computes murder_rate and finds the states at or below Italy's gun murder rate of 0.71 per 100,000. Count them and list them. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -797,6 +816,37 @@ learnr2::question(
 
 ```{r}
 #| label: vectors-and-indexing-9-answer
+#| echo: true
+murder_rate <- murders$total / murders$population * 100000
+ind <- murder_rate <= 0.71
+sum(ind)
+murders$state[ind]
+```
+
+###
+
+Comparing a vector to a single number returns a logical vector, which can index another vector of the same length. Five states had 2010 gun murder rates at or below 0.71 per 100,000.
+
+### Exercise 10
+
+Replace the code so that it lists the Western states with gun murder rates at or below 1 per 100,000, with their population, total, and rate. Then count the states at or below 1 in each region. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: vectors-and-indexing-10
+#| echo: false
+learnr2::question(
+  "Replace the code so that it lists the Western states with gun murder rates at or below 1 per 100,000, with their population, total, and rate. Then count the states at or below 1 in each region. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: vectors-and-indexing-10-answer
 #| echo: true
 murder_rate <- murders$total / murders$population * 100000
 safe <- murder_rate <= 1
@@ -815,19 +865,19 @@ table(murders$region[safe])
 
 ###
 
-The `&` operator evaluates to `TRUE` only when both logical conditions hold, identifying five Western states with gun murder rates at or below 1 per 100,000: Hawaii (`0.51`), Idaho (`0.77`), Oregon (`0.94`), Utah (`0.80`), and Wyoming (`0.89`). Nationwide, 12 states fall at or below 1 per 100,000 — 5 in the West, 4 in North Central, 3 in the Northeast, and 0 in the South.
+The `&` operator is `TRUE` only when both conditions hold. Of the 12 states at or below 1 per 100,000, five are in the West and none is in the South.
 
-### Exercise 10
+### Exercise 11
 
-Replace the code in the working chunk to look up California's murder rate with `which(murders$state == "California")`, look up the murder rates of `"New York"`, `"Florida"`, and `"Texas"` using `match()`, and use `%in%` with `!` to report which entry in `c("MA", "ME", "MI", "MO", "MU")` is not an actual state abbreviation. Render.
+Replace the code so that it looks up the murder rate of California, then of New York, Florida, and Texas. Then find which of `"MA"`, `"ME"`, `"MI"`, `"MO"`, and `"MU"` is not a real state abbreviation. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: vectors-and-indexing-10
+#| label: vectors-and-indexing-11
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to look up California's murder rate with which(murders$state == \"California\"), look up the murder rates of \"New York\", \"Florida\", and \"Texas\" using match(), and use %in% with ! to report which entry in c(\"MA\", \"ME\", \"MI\", \"MO\", \"MU\") is not an actual state abbreviation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it looks up the murder rate of California, then of New York, Florida, and Texas. Then find which of \"MA\", \"ME\", \"MI\", \"MO\", and \"MU\" is not a real state abbreviation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -836,7 +886,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: vectors-and-indexing-10-answer
+#| label: vectors-and-indexing-11-answer
 #| echo: true
 murder_rate <- murders$total / murders$population * 100000
 murder_rate[which(murders$state == "California")]
@@ -850,19 +900,19 @@ candidates[!(candidates %in% murders$abb)]
 
 ###
 
-The function `which()` returns the integer indexes where a logical vector is `TRUE`, while `match()` returns the row positions matching each target string in order (`2.67` for New York, `3.40` for Florida, and `3.20` for Texas). When you want a logical membership test instead of row numbers, `%in%` paired with `!` isolates `"MU"` as the fake abbreviation.
+The function `which()` gives the positions where a logical vector is `TRUE`, and `match()` gives the position of each target in another vector. `%in%` instead asks whether each entry appears in the other vector, which picks out `"MU"` as fake.
 
-### Exercise 11
+### Exercise 12
 
-Replace the code in the working chunk to compute `murder_rate = total / population * 100000` on `murders` and plot `murder_rate` on the x-axis against `region` reordered by median `murder_rate` on the y-axis, layering jittered state points over horizontal boxplots. Render.
+Replace the code with a plot of `murder_rate` by `region`, with the regions ordered by median rate, showing a boxplot for each region and a jittered dot for each state. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: vectors-and-indexing-11
+#| label: vectors-and-indexing-12
 #| echo: false
 learnr2::question(
-  "Replace the code in the working chunk to compute murder_rate = total / population * 100000 on murders and plot murder_rate on the x-axis against region reordered by median murder_rate on the y-axis, layering jittered state points over horizontal boxplots. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a plot of murder_rate by region, with the regions ordered by median rate, showing a boxplot for each region and a jittered dot for each state. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -873,7 +923,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: vectors-and-indexing-11-answer
+#| label: vectors-and-indexing-12-answer
 #| echo: true
 #| fig-alt: "Horizontal boxplots and jittered dots of 2010 gun murder rates per 100,000 residents across the four US regions, ordered from West at the bottom to South at the top. The South has a noticeably higher median rate above 3 and extends to an extreme dot past 16."
 set.seed(1)
@@ -890,19 +940,19 @@ murders |>
 
 ###
 
-Boxplots stack compact summaries of each region's median and quartiles for quick comparison, while jittered points preserve every individual jurisdiction. Ordering `region` by `median` places the West lowest (`1.29` per 100,000), followed by the Northeast (`1.80`), North Central (`1.97`), and the South (`3.40`).
+Boxplots summarize each region's median and quartiles, while the jittered dots show every state. The West has the lowest median rate, 1.29 per 100,000, and the South the highest, 3.40.
 
-### Exercise 12
+### Exercise 13
 
-Improve the plot. Add a dashed vertical line at `x = 1` to mark the 1-per-100,000 cutoff, narrow the boxplots so the state dots are easy to read, and label `"DC"` on the far right. Add a title, a takeaway subtitle comparing the regions against the 1-per-100,000 threshold, a clear x-axis label, `y = NULL`, a source caption, and `theme_minimal()`. Render.
+Improve the plot. Mark the cutoff of 1 per 100,000 with a dashed line, narrow the boxes, and label DC. Add a title, a subtitle with the takeaway, an axis label, a caption, and a theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: vectors-and-indexing-12
+#| label: vectors-and-indexing-13
 #| echo: false
 learnr2::question(
-  "Improve the plot. Add a dashed vertical line at x = 1 to mark the 1-per-100,000 cutoff, narrow the boxplots so the state dots are easy to read, and label \"DC\" on the far right. Add a title, a takeaway subtitle comparing the regions against the 1-per-100,000 threshold, a clear x-axis label, y = NULL, a source caption, and theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Mark the cutoff of 1 per 100,000 with a dashed line, narrow the boxes, and label DC. Add a title, a subtitle with the takeaway, an axis label, a caption, and a theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -913,7 +963,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: vectors-and-indexing-12-answer
+#| label: vectors-and-indexing-13-answer
 #| echo: true
 #| fig-alt: "Horizontal boxplots and jittered dots of 2010 state gun murder rates per 100,000 residents across US regions ordered by median rate from West to South, with a dashed vertical line at 1 per 100,000 and DC labeled at 16.45. Twelve states fall at or left of 1 per 100,000 across the West, Northeast, and North Central regions, while all 17 Southern jurisdictions sit above 1."
 set.seed(1)
@@ -945,13 +995,38 @@ murders |>
 
 ###
 
-Every one of the 17 Southern jurisdictions lies above the dashed 1-per-100,000 cutoff, starting with West Virginia at `1.46` and extending past Louisiana (`7.74`) to DC (`16.45`). Meanwhile, five of the 13 Western states fall at or below 1 per 100,000, showing how state-level rates give a much sharper picture of safety than a single national average.
+All 17 Southern jurisdictions lie above the cutoff, from West Virginia at 1.46 to DC at 16.45. State rates give a sharper picture of safety than one national average.
+
+### Exercise 14
+
+Describe what this graphic shows.
+
+```{r}
+#| label: vectors-and-indexing-14
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows 2010 gun murder rates per 100,000 residents for each state, grouped by region. Twelve states sit at or below 1 per 100,000, five of them in the West and none in the South. DC sits far to the right, at 16.45.
+
+###
+
+A boxplot's box spans the middle half of the data, from the first quartile to the third, with a line at the median.
 
 ## Summary
 
-This tutorial covered [Chapter 2: R basics](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/R-basics.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how R stores values in objects, evaluates functions, and organizes datasets in data frames, factors, lists, and matrices, and how vector arithmetic, sorting, and logical indexing turn raw 2010 gun homicide counts from **dslabs** into state murder rates.
+This tutorial covered [Chapter 2: R basics](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/R-basics.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You learned how R stores data in objects, vectors, and data frames, and turned 2010 gun murder counts from **dslabs** into state murder rates.
 
-For naming and formatting conventions that keep R scripts readable, consult [The tidyverse style guide](https://style.tidyverse.org/). For a complete reference on R's atomic vector types, matrices, lists, and indexing rules, see [An Introduction to R](https://cran.r-project.org/doc/manuals/r-release/R-intro.html) on CRAN.
+For naming conventions that keep R code readable, see [The tidyverse style guide](https://style.tidyverse.org/). For a full reference on vectors, lists, matrices, and indexing, see [An Introduction to R](https://cran.r-project.org/doc/manuals/r-release/R-intro.html).
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -979,7 +1054,7 @@ https://github.com/your-github-username/r-basics/blob/main/analysis.qmd
 
 ###
 
-Vector arithmetic and logical indexing turn raw totals into per-capita comparisons in a couple of lines of R code. Dividing gun murders by state population moved California from first in raw counts to fourteenth in rate and identified twelve states at or below 1 murder per 100,000.
+Vector arithmetic turns raw totals into per-capita comparisons in a line of R code. Dividing gun murders by population moved California from first in raw counts to fourteenth in rate.
 
 ### Exercise 2
 
@@ -1009,7 +1084,7 @@ https://your-github-username.github.io/r-basics/
 
 ###
 
-Publishing your rendered page turns one clean Quarto document into a shareable report backed by reproducible code. Conditional expressions, user-defined functions, and loops build directly on the vectors and logicals practiced here.
+A published page shows readers your results, while the committed `analysis.qmd` lets anyone rebuild them from the raw data.
 
 ## Your Answers
 

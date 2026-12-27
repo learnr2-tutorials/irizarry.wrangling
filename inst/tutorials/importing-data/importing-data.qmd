@@ -30,7 +30,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 6: Importing data](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/importing-data.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn how to locate files, inspect delimiters and character encodings, and parse CSV files with **[readr](https://readr.tidyverse.org/)** and **[data.table](https://rdatatable.gitlab.io/data.table/)**, and how to import and tidy multi-sheet Excel workbooks from **[dslabs](https://cran.r-project.org/package=dslabs)** with **[readxl](https://readxl.tidyverse.org/)** to uncover scoring jumps on New York City Regents exams.
+This tutorial covers [Chapter 6: Importing data](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/importing-data.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You will learn to inspect and parse text files with **[readr](https://readr.tidyverse.org/)** and **[data.table](https://rdatatable.gitlab.io/data.table/)**, and to import and tidy Excel files from **[dslabs](https://cran.r-project.org/package=dslabs)** with **[readxl](https://readxl.tidyverse.org/)**. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -68,7 +68,7 @@ analysis_files
 
 ###
 
-In data analysis work we rarely start with datasets already stored as R objects, and one of the most common ways of storing and sharing data is through electronic spreadsheets. Writing code in `analysis.qmd` rather than clicking through menus to import files keeps every step reproducible from raw file to finished graphic.
+In data analysis we rarely start with data already stored as R objects. One of the most common ways of storing and sharing data is the spreadsheet.
 
 ### Exercise 2
 
@@ -97,21 +97,21 @@ library(readxl)
 
 ###
 
-Importing functions, or *parsers*, are available in base R, while faster and more flexible parsers live in **readr** (loaded with **tidyverse**), **readxl**, and **data.table**. The **dslabs** package ships practice spreadsheets in its `extdata` directory so you can test these parsers on real text and binary files.
+Functions that import files are called *parsers*. Base R has some, and **readr**, **readxl**, and **data.table** offer faster and more flexible ones.
 
 ## Paths, encodings, and text file parsers
 
-The first step when importing data from a spreadsheet is to locate the file and inspect its raw text before trusting a parser's defaults. This topic explores file paths, character encodings on `calificaciones.csv`, and parser behavior across `murders.csv` and `olive.csv` from **dslabs**, ending with a plot of fatty acid composition across 572 Italian olive oils.
+The first step in importing a spreadsheet is to find the file and look at its raw text. This section reads three text files from **dslabs** and ends with a plot of 572 Italian olive oils.
 
 ### Exercise 1
 
-In the R Terminal, locate the `extdata` directory of **dslabs** and list its files by running `list.files(system.file("extdata", package = "dslabs"))`. CP/CR.
+In the R Terminal, list the files in the `extdata` directory of the **dslabs** package. CP/CR.
 
 ```{r}
 #| label: paths-encodings-and-text-file-parsers-1
 #| echo: false
 learnr2::question(
-  "In the R Terminal, locate the extdata directory of dslabs and list its files by running list.files(system.file(\"extdata\", package = \"dslabs\")). CP/CR.",
+  "In the R Terminal, list the files in the extdata directory of the dslabs package. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -127,17 +127,17 @@ list.files(system.file("extdata", package = "dslabs"))
 
 ###
 
-`system.file()` finds the full path to files added when you installed **dslabs**, starting from your computer's root directory, while `list.files()` returns 10 relative filenames inside `extdata`, from `2010_bigfive_regents.xls` to `ssa-death-probability.csv`. In your own projects, you should use relative paths starting from the working directory because full paths are unique to each computer.
+The path to `extdata` is a full path, which starts from your computer's root directory. In your own projects, use relative paths, which start from the working directory, because full paths differ from one computer to the next.
 
 ### Exercise 2
 
-In the R Terminal, create a unique temporary path with `tmp <- tempfile(fileext = ".csv")`, copy `murders.csv` there with `file.copy(file.path(system.file("extdata", package = "dslabs"), "murders.csv"), tmp)`, and inspect its first three lines with `readLines(tmp, n = 3)`. CP/CR.
+In the R Terminal, copy `murders.csv` from the **dslabs** `extdata` directory to a temporary file, and print the first three lines of the copy. CP/CR.
 
 ```{r}
 #| label: paths-encodings-and-text-file-parsers-2
 #| echo: false
 learnr2::question(
-  "In the R Terminal, create a unique temporary path with tmp <- tempfile(fileext = \".csv\"), copy murders.csv there with file.copy(file.path(system.file(\"extdata\", package = \"dslabs\"), \"murders.csv\"), tmp), and inspect its first three lines with readLines(tmp, n = 3). CP/CR.",
+  "In the R Terminal, copy murders.csv from the dslabs extdata directory to a temporary file, and print the first three lines of the copy. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -155,17 +155,17 @@ readLines(tmp, n = 3)
 
 ###
 
-`file.path()` joins directory names with the operating system's separator, and `file.copy()` returns `TRUE` when the copy succeeds. Calling `readLines()` rather than guessing from the `.csv` suffix confirms that `murders.csv` is comma delimited and starts with a five-column header (`"state,abb,region,population,total"`) above `"Alabama,AL,South,4779736,135"`.
+Reading the raw lines, rather than trusting the `.csv` suffix, confirms that `murders.csv` is comma delimited. Its first line is a header with five column names, from `state` to `total`.
 
 ### Exercise 3
 
-In the R Terminal, inspect the first two lines of `calificaciones.csv` in **dslabs** `extdata` using `readLines()`, and check its character encoding with `guess_encoding()` from **readr**. CP/CR.
+In the R Terminal, print the first two lines of `calificaciones.csv` from **dslabs** `extdata`, and then guess its character encoding. CP/CR.
 
 ```{r}
 #| label: paths-encodings-and-text-file-parsers-3
 #| echo: false
 learnr2::question(
-  "In the R Terminal, inspect the first two lines of calificaciones.csv in dslabs extdata using readLines(), and check its character encoding with guess_encoding() from readr. CP/CR.",
+  "In the R Terminal, print the first two lines of calificaciones.csv from dslabs extdata, and then guess its character encoding. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -183,11 +183,11 @@ guess_encoding(calif_path)
 
 ###
 
-Using 7 bits, ASCII represents 128 English keyboard characters, whereas accented characters outside ASCII require broader encodings such as UTF-8 or Latin-1 (`ISO-8859-1`). Because `calificaciones.csv` is not UTF-8 encoded, `readLines()` prints raw byte escapes like `\xf3` and `\xe9`, and `guess_encoding()` ranks `ISO-8859-1` first with `0.92` confidence.
+A character encoding is the rule that turns the bytes in a file into characters. ASCII covers only 128 English keyboard characters, so accented letters need a broader encoding, and **readr** guesses ISO-8859-1, also called Latin-1, for this file.
 
 ### Exercise 4
 
-Start a new chunk in `analysis.qmd` that reads `calificaciones.csv` from **dslabs** `extdata` using `read_csv()` with `locale = locale(encoding = "ISO-8859-1", decimal_mark = ",")` and `show_col_types = FALSE`. Render.
+Start a new chunk in `analysis.qmd` that reads `calificaciones.csv` from **dslabs** `extdata`, so that its accented names and its decimals, which use commas, come out right. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -195,7 +195,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: paths-encodings-and-text-file-parsers-4
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that reads calificaciones.csv from dslabs extdata using read_csv() with locale = locale(encoding = \"ISO-8859-1\", decimal_mark = \",\") and show_col_types = FALSE. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk in analysis.qmd that reads calificaciones.csv from dslabs extdata, so that its accented names and its decimals, which use commas, come out right. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -215,17 +215,42 @@ read_csv(
 
 ###
 
-Specifying `encoding = "ISO-8859-1"` inside `locale()` restores the column name `puntuación` and all seven accented names, from `Beyoncé` and `Blümchen` to `João` and `Ñengo`. Adding `decimal_mark = ","` also parses quoted comma decimals like `"87,5"` as `87.5` rather than `875`.
+Naming the encoding restores the accented names, from Beyoncé to Ñengo. Telling the parser that a comma marks the decimal turns "87,5" into 87.5 rather than 875.
 
 ### Exercise 5
 
-In the R Terminal, read the first 10 comma-separated cells of `murders.csv` with `scan()`, and then compare `class()` on the tables returned by `read.csv()`, `read_csv(..., show_col_types = FALSE)`, and `data.table::fread()`. CP/CR.
+In your own words, what is a character encoding?
 
 ```{r}
 #| label: paths-encodings-and-text-file-parsers-5
 #| echo: false
 learnr2::question(
-  "In the R Terminal, read the first 10 comma-separated cells of murders.csv with scan(), and then compare class() on the tables returned by read.csv(), read_csv(..., show_col_types = FALSE), and data.table::fread(). CP/CR.",
+  "In your own words, what is a character encoding?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+A character encoding is the rule that turns the bytes in a file into characters. ASCII covers only 128 English keyboard characters, so a file with accented letters uses a broader encoding, such as UTF-8 or Latin-1, and the parser must know which one.
+
+###
+
+UTF-8 is the most common encoding today and the default in **readr**. A file in another encoding, like this Latin-1 file, must be named when you read it.
+
+### Exercise 6
+
+In the R Terminal, read the first 10 cells of `murders.csv` into a character vector. Then compare the class of the table that base R, **readr**, and **data.table** each return for this file. CP/CR.
+
+```{r}
+#| label: paths-encodings-and-text-file-parsers-6
+#| echo: false
+learnr2::question(
+  "In the R Terminal, read the first 10 cells of murders.csv into a character vector. Then compare the class of the table that base R, readr, and data.table each return for this file. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -234,7 +259,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: paths-encodings-and-text-file-parsers-5-answer
+#| label: paths-encodings-and-text-file-parsers-6-answer
 #| echo: true
 murders_path <- system.file("extdata", "murders.csv", package = "dslabs")
 scan(murders_path, sep = ",", what = "c", nmax = 10, quiet = TRUE)
@@ -247,47 +272,17 @@ list(
 
 ###
 
-Base R's `scan()` reads individual cells into a character vector (`"state"` through `"135"`), offering flexibility when multiline headers or missing cells break standard table parsers. For clean spreadsheets, `read.csv()` returns a `"data.frame"`, `read_csv()` returns a `"tbl_df"` tibble, and `fread()` from **data.table** auto-detects delimiters and compressed formats to return a fast `"data.table"`.
-
-### Exercise 6
-
-In the R Terminal, inspect the first two lines of `olive.csv` in **dslabs** `extdata` with `readLines()`, and compare the number of comma-separated fields in line 1 against line 2 using `lengths(strsplit(readLines(olive_path, n = 2), ","))`. CP/CR.
-
-```{r}
-#| label: paths-encodings-and-text-file-parsers-6
-#| echo: false
-learnr2::question(
-  "In the R Terminal, inspect the first two lines of olive.csv in dslabs extdata with readLines(), and compare the number of comma-separated fields in line 1 against line 2 using lengths(strsplit(readLines(olive_path, n = 2), \",\")). CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{r}
-#| label: paths-encodings-and-text-file-parsers-6-answer
-#| echo: true
-olive_path <- system.file("extdata", "olive.csv", package = "dslabs")
-readLines(olive_path, n = 2)
-lengths(strsplit(readLines(olive_path, n = 2), ","))
-```
-
-###
-
-The header line of `olive.csv` starts with a leading comma and lists 11 fields (`""` through `"eicosenoic"`), whereas every data row has 12 fields (`"1,North-Apulia,1,1,1075,..."`) because both a row index (`1`) and a sub-area name (`North-Apulia`) precede the numeric `Region` and `Area` codes. Calling `read_csv()` directly on this file triggers a parsing warning and shifts every column left by one, packing `"60,29"` together as text in `eicosenoic`.
+Reading a file cell by cell helps when a messy header breaks the usual parsers. For clean files, base R returns a data frame, **readr** a tibble, and **data.table** a fast `data.table`.
 
 ### Exercise 7
 
-Replace the code in your `analysis.qmd` chunk so that it reads `olive.csv` without its broken header by passing `col_names = FALSE`, `skip = 1`, and `show_col_types = FALSE` to `read_csv()`. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In the R Terminal, print the first two lines of `olive.csv` from **dslabs** `extdata`, and count the comma-separated fields in each. CP/CR.
 
 ```{r}
 #| label: paths-encodings-and-text-file-parsers-7
 #| echo: false
 learnr2::question(
-  "Replace the code in your analysis.qmd chunk so that it reads olive.csv without its broken header by passing col_names = FALSE, skip = 1, and show_col_types = FALSE to read_csv(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In the R Terminal, print the first two lines of olive.csv from dslabs extdata, and count the comma-separated fields in each. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -297,6 +292,36 @@ learnr2::question(
 
 ```{r}
 #| label: paths-encodings-and-text-file-parsers-7-answer
+#| echo: true
+olive_path <- system.file("extdata", "olive.csv", package = "dslabs")
+readLines(olive_path, n = 2)
+lengths(strsplit(readLines(olive_path, n = 2), ","))
+```
+
+###
+
+The header line has 11 fields, but every data row has 12, because each row starts with both an index and a sub-area name. Reading this file with the default settings shifts every column left by one.
+
+### Exercise 8
+
+Replace the code in your chunk so that it reads `olive.csv` without its broken header line. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: paths-encodings-and-text-file-parsers-8
+#| echo: false
+learnr2::question(
+  "Replace the code in your chunk so that it reads olive.csv without its broken header line. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: paths-encodings-and-text-file-parsers-8-answer
 #| echo: true
 read_csv(
   system.file("extdata", "olive.csv", package = "dslabs"),
@@ -308,19 +333,19 @@ read_csv(
 
 ###
 
-Skipping the 11-field header reads all 572 olive oil samples cleanly into 12 columns without a warning, keeping `arachidic` (`60`) and `eicosenoic` (`29`) as separate `<dbl>` columns in `X11` and `X12`. A problem with `col_names = FALSE` alone is that placeholder names `X1` through `X12` are not informative until we supply all 12 variable names explicitly.
+Skipping the header reads all 572 olive oil samples into 12 columns without a warning. But the placeholder names, `X1` through `X12`, say nothing about what each column holds.
 
-### Exercise 8
+### Exercise 9
 
-Replace the code in that chunk so that it defines `olive_cols` with all 12 column names (`"row_id"`, `"area"`, `"region_code"`, `"area_code"`, and the eight fatty acids `"palmitic"`, `"palmitoleic"`, `"stearic"`, `"oleic"`, `"linoleic"`, `"linolenic"`, `"arachidic"`, and `"eicosenoic"`), passes `col_names = olive_cols` and `skip = 1` to `read_csv()`, recodes `region_code` (`1` = `"Southern Italy"`, `2` = `"Sardinia"`, `3` = `"Northern Italy"`), divides the eight fatty acids by `100` to convert hundredths of a percent into percentages, and selects `region`, `area`, `palmitic`, `oleic`, and `eicosenoic`. Render.
+Change the code so that it gives the 12 columns informative names, saved as `olive_cols`. Turn the region codes 1, 2, and 3 into Southern Italy, Sardinia, and Northern Italy, and show the fatty acids as percentages. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: paths-encodings-and-text-file-parsers-8
+#| label: paths-encodings-and-text-file-parsers-9
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it defines olive_cols with all 12 column names (\"row_id\", \"area\", \"region_code\", \"area_code\", and the eight fatty acids \"palmitic\", \"palmitoleic\", \"stearic\", \"oleic\", \"linoleic\", \"linolenic\", \"arachidic\", and \"eicosenoic\"), passes col_names = olive_cols and skip = 1 to read_csv(), recodes region_code (1 = \"Southern Italy\", 2 = \"Sardinia\", 3 = \"Northern Italy\"), divides the eight fatty acids by 100 to convert hundredths of a percent into percentages, and selects region, area, palmitic, oleic, and eicosenoic. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that it gives the 12 columns informative names, saved as olive_cols. Turn the region codes 1, 2, and 3 into Southern Italy, Sardinia, and Northern Italy, and show the fatty acids as percentages. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -329,7 +354,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: paths-encodings-and-text-file-parsers-8-answer
+#| label: paths-encodings-and-text-file-parsers-9-answer
 #| echo: true
 olive_cols <- c(
   "row_id", "area", "region_code", "area_code",
@@ -356,19 +381,19 @@ read_csv(
 
 ###
 
-Supplying all 12 names aligns every value with its true variable: row 1 from `North-Apulia` in `Southern Italy` has `10.75%` palmitic acid, `78.23%` oleic acid, and `0.29%` eicosenoic acid. Explaining scaled integer units (`1075` for `10.75%`) and numeric category codes (`1`, `2`, `3`) belongs in a separate data dictionary so nobody misreads raw integers as percentages.
+Each value now lines up with its variable, so row 1, from North-Apulia, has 10.75% palmitic acid and 78.23% oleic acid. The file stores these as hundredths of a percent, a unit that belongs in a data dictionary so that nobody misreads the raw numbers.
 
-### Exercise 9
+### Exercise 10
 
-Keep `olive_cols`, and replace the end of the pipeline so that it summarizes sample count `n` and mean `oleic` and `palmitic` percentages for each `(region, area)` pair, sorted from highest to lowest mean `oleic`. Render.
+Keep `olive_cols`, and change the end of the pipeline so that it shows the number of samples and the mean `oleic` and `palmitic` percentages for each `region` and `area`, from the highest mean `oleic` to the lowest. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: paths-encodings-and-text-file-parsers-9
+#| label: paths-encodings-and-text-file-parsers-10
 #| echo: false
 learnr2::question(
-  "Keep olive_cols, and replace the end of the pipeline so that it summarizes sample count n and mean oleic and palmitic percentages for each (region, area) pair, sorted from highest to lowest mean oleic. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep olive_cols, and change the end of the pipeline so that it shows the number of samples and the mean oleic and palmitic percentages for each region and area, from the highest mean oleic to the lowest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -377,7 +402,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: paths-encodings-and-text-file-parsers-9-answer
+#| label: paths-encodings-and-text-file-parsers-10-answer
 #| echo: true
 olive_cols <- c(
   "row_id", "area", "region_code", "area_code",
@@ -410,19 +435,19 @@ read_csv(
 
 ###
 
-Across the nine Italian sub-areas, `Umbria` in `Northern Italy` averages the highest `oleic` share at `79.6%` (`10.9%` `palmitic`), whereas `South-Apulia` in `Southern Italy`, holding 206 of the 572 samples, averages the lowest `oleic` share at `69.1%` and the highest `palmitic` share at `14.0%`. Even within `Southern Italy`, `North-Apulia` (`78.2%` `oleic`, `10.3%` `palmitic`) resembles Northern Italy much more closely than `South-Apulia`.
+Umbria, in Northern Italy, has the highest mean oleic share, 79.6%. South-Apulia, with 206 samples, has the lowest, 69.1%, and the highest palmitic share.
 
-### Exercise 10
+### Exercise 11
 
-Keep `olive_cols`, and replace the summary at the end of the pipeline with a scatterplot of `oleic` on the y-axis against `palmitic` on the x-axis, colored by `region`. Render.
+Keep `olive_cols`, and replace the summary with a scatterplot of `oleic` against `palmitic`, colored by `region`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: paths-encodings-and-text-file-parsers-10
+#| label: paths-encodings-and-text-file-parsers-11
 #| echo: false
 learnr2::question(
-  "Keep olive_cols, and replace the summary at the end of the pipeline with a scatterplot of oleic on the y-axis against palmitic on the x-axis, colored by region. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Keep olive_cols, and replace the summary with a scatterplot of oleic against palmitic, colored by region. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -433,7 +458,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: paths-encodings-and-text-file-parsers-10-answer
+#| label: paths-encodings-and-text-file-parsers-11-answer
 #| echo: true
 #| fig-alt: "Scatterplot of oleic acid percentage on the y-axis against palmitic acid percentage on the x-axis across 572 Italian olive oils, colored by region. Oleic acid declines tightly from above 80 percent to near 63 percent as palmitic acid rises from 6 percent to 17.5 percent, with Northern Italy clustered in the upper left, Sardinia in the middle, and Southern Italy extending into the lower right."
 olive_cols <- c(
@@ -462,19 +487,19 @@ read_csv(
 
 ###
 
-Across all 572 samples, monounsaturated `oleic` acid (`63.0%` to `84.1%`) falls strongly as saturated `palmitic` acid (`6.1%` to `17.5%`) rises, with a correlation of `-0.84`. Northern Italy clusters in the upper left above `73%` `oleic`, Sardinia forms a compact band near `11%` `palmitic`, and Southern Italy stretches into the high-palmitic lower right.
+Across all 572 samples, oleic acid falls as palmitic acid rises, with a correlation of -0.84. Northern Italy sits in the upper left, and Southern Italy stretches into the lower right.
 
-### Exercise 11
+### Exercise 12
 
-Improve the plot. Format both axes with percent signs using `scales::label_percent(scale = 1)` from **[scales](https://scales.r-lib.org/)**, add human-readable axis and legend labels, add a Title Case title, a subtitle stating the inverse relationship between oleic and palmitic acid across regions, and a source caption, and apply `theme_minimal()`. Render.
+Improve the plot. Show both axes as percentages, and add clear axis and legend labels, a title, a subtitle stating the takeaway, a caption with the source, and a theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: paths-encodings-and-text-file-parsers-11
+#| label: paths-encodings-and-text-file-parsers-12
 #| echo: false
 learnr2::question(
-  "Improve the plot. Format both axes with percent signs using scales::label_percent(scale = 1) from scales, add human-readable axis and legend labels, add a Title Case title, a subtitle stating the inverse relationship between oleic and palmitic acid across regions, and a source caption, and apply theme_minimal(). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Show both axes as percentages, and add clear axis and legend labels, a title, a subtitle stating the takeaway, a caption with the source, and a theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -485,7 +510,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: paths-encodings-and-text-file-parsers-11-answer
+#| label: paths-encodings-and-text-file-parsers-12-answer
 #| echo: true
 #| fig-alt: "Polished scatterplot of oleic acid share against palmitic acid share across 572 Italian olive oils, colored by region with percent tick labels on both axes. Monounsaturated oleic acid falls from over 80% to 63% as saturated palmitic acid climbs from 6% to 17.5%, separating high-oleic Northern Italy oils from high-palmitic Southern Italy oils."
 olive_cols <- c(
@@ -525,9 +550,34 @@ read_csv(
 
 ###
 
-Had we plotted the default `read_csv()` output of `olive.csv` without inspecting line 1, `palmitic` would have held integer area codes `1` to `9` and `oleic` would have held `stearic` values. Checking raw lines with `readLines()` before parsing prevented a silent column-shift bug from ruining the graphic.
+Had we parsed `olive.csv` with the defaults, this plot would have shown area codes as palmitic acid and stearic acid as oleic. Looking at a file's first lines before parsing catches a shift like that before it reaches a graphic.
 
-### Exercise 12
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: paths-encodings-and-text-file-parsers-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The plot shows the oleic acid share against the palmitic acid share for 572 Italian olive oils, colored by region. Oleic acid falls as palmitic acid rises, and Southern Italy reaches the highest palmitic shares.
+
+###
+
+Region hides variation within it. North-Apulia, in Southern Italy, has oils much closer to Northern Italy's than to those of South-Apulia.
+
+### Exercise 14
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -538,7 +588,7 @@ Import and plot Italian olive oil fatty acids
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: paths-encodings-and-text-file-parsers-12
+#| label: paths-encodings-and-text-file-parsers-14
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Import and plot Italian olive oil fatty acids In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -557,21 +607,21 @@ learnr2::question(
 
 ###
 
-Saving data for sharing as comma- or tab-delimited text files makes them readable in any text editor without proprietary software. Recording your `read_csv()` repair in Git preserves the exact rules that turn raw text rows into clean analytical variables.
+Comma- or tab-delimited text files open in any text editor, without special software. That makes them a good format for sharing data.
 
 ## Excel workbooks and spreadsheet organization
 
-Unlike plain-text CSV files, Microsoft Excel `.xls` and `.xlsx` files are binary formats that cannot be inspected with `readLines()` and often mix multiple worksheets, embedded totals, blank cells, and missing-value codes in one file. This topic uses **readxl** and the spreadsheet organization principles summarized in the chapter to import, audit, and plot `2010_bigfive_regents.xls` from **dslabs**.
+Excel `.xls` and `.xlsx` files are binary, so you cannot read their raw lines, and one file can hold several sheets. This section imports, tidies, and plots `2010_bigfive_regents.xls` from **dslabs**.
 
 ### Exercise 1
 
-In the R Terminal, list all worksheet names in `2010_bigfive_regents.xls` from **dslabs** `extdata` with `excel_sheets()`, and inspect `"Sheet2"` with `read_excel(..., sheet = "Sheet2")`. CP/CR.
+In the R Terminal, list the sheets in `2010_bigfive_regents.xls` from **dslabs** `extdata`, and then read `Sheet2`. CP/CR.
 
 ```{r}
 #| label: excel-workbooks-and-spreadsheet-organization-1
 #| echo: false
 learnr2::question(
-  "In the R Terminal, list all worksheet names in 2010_bigfive_regents.xls from dslabs extdata with excel_sheets(), and inspect \"Sheet2\" with read_excel(..., sheet = \"Sheet2\"). CP/CR.",
+  "In the R Terminal, list the sheets in 2010_bigfive_regents.xls from dslabs extdata, and then read Sheet2. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -589,11 +639,11 @@ read_excel(xls_path, sheet = "Sheet2")
 
 ###
 
-Microsoft Excel formats permit more than one spreadsheet, or *sheet*, inside a single binary file, and `excel_sheets()` reveals `"Sheet1"`, `"Sheet2"`, and `"Sheet3"`. Passing `sheet = "Sheet2"` to `read_excel()` returns a `0 × 0` tibble, confirming that all data live on `"Sheet1"` while `"Sheet2"` and `"Sheet3"` are blank template tabs.
+One Excel file can hold several spreadsheets, called *sheets*, and this one has three. `Sheet2` reads as an empty 0 × 0 tibble, because all the data are on `Sheet1`.
 
 ### Exercise 2
 
-Start a new chunk in `analysis.qmd` that reads `"Sheet1"` of `2010_bigfive_regents.xls` from **dslabs** `extdata` using `read_excel()`. Render.
+Start a new chunk in `analysis.qmd` that reads `Sheet1` of `2010_bigfive_regents.xls` from **dslabs** `extdata`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -601,7 +651,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: excel-workbooks-and-spreadsheet-organization-2
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that reads \"Sheet1\" of 2010_bigfive_regents.xls from dslabs extdata using read_excel(). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk in analysis.qmd that reads Sheet1 of 2010_bigfive_regents.xls from dslabs extdata. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -620,17 +670,17 @@ read_excel(
 
 ###
 
-`read_excel()` auto-detects the legacy `.xls` format and imports a `104 × 6` tibble covering five New York City Regents exams (`INTEGRATED ALGEBRA`, `GLOBAL HISTORY`, `LIVING ENVIRONMENT`, `ENGLISH`, and `U.S. HISTORY`). Notice that `label` is `<chr>` rather than `<dbl>` because row 1 stores `"test_year"` (`2010`) and row 2 stores `"Scores"` (`131024` for Integrated Algebra) right above score `"0"`.
+The sheet has 104 rows, with a `label` column and one column for each of five New York City Regents exams. `label` is text, not a number, because its first two rows hold `test_year` and `Scores` above the first score.
 
 ### Exercise 3
 
-In the R Terminal, inspect the bottom five rows of `"Sheet1"` by piping `read_excel()` into `tail(5)`. CP/CR.
+In the R Terminal, print the last five rows of `Sheet1`. CP/CR.
 
 ```{r}
 #| label: excel-workbooks-and-spreadsheet-organization-3
 #| echo: false
 learnr2::question(
-  "In the R Terminal, inspect the bottom five rows of \"Sheet1\" by piping read_excel() into tail(5). CP/CR.",
+  "In the R Terminal, print the last five rows of Sheet1. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -650,11 +700,11 @@ read_excel(
 
 ###
 
-The bottom rows violate two core spreadsheet rules from Karl Broman and Kara Woo: row `"100"` leaves empty cells (`NA`) across all five columns instead of recording explicit zeros, and row `"999"` packs unscored tests (`148`, `65`, `95`, `86`, and `83`) into the score column as a sentinel number. Notice also that column names like `INTEGRATED ALGEBRA` and `U.S. HISTORY` contain spaces and periods rather than underscores.
+Row 100 leaves its cells empty instead of recording zeros, and row 999 puts the counts of unscored tests in the score column. Both break the spreadsheet rules of Karl Broman and Kara Woo.
 
 ### Exercise 4
 
-Replace the code in your new `analysis.qmd` chunk so that it filters `"Sheet1"` to the three non-score rows where `label` is in `c("test_year", "Scores", "999")`. Render.
+Change the code in your new chunk so that it keeps only the three rows that are not scores: `test_year`, `Scores`, and `999`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -662,7 +712,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: excel-workbooks-and-spreadsheet-organization-4
 #| echo: false
 learnr2::question(
-  "Replace the code in your new analysis.qmd chunk so that it filters \"Sheet1\" to the three non-score rows where label is in c(\"test_year\", \"Scores\", \"999\"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code in your new chunk so that it keeps only the three rows that are not scores: test_year, Scores, and 999. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -682,11 +732,11 @@ read_excel(
 
 ###
 
-Spreadsheets should be clean rectangles without embedded calculations or metadata rows, because summary formulas belong in R scripts rather than raw data files. Isolating `"Scores"` gives us the spreadsheet's own totals, from `91,756` in `U.S. HISTORY` to `131,024` in `INTEGRATED ALGEBRA`, so we can verify what the blank cells in rows `"0"` to `"100"` represent.
+Data should be a clean rectangle, with no totals or other notes mixed into the rows. The `Scores` row holds the sheet's own totals, from 91,756 for U.S. History to 131,024 for Integrated Algebra.
 
 ### Exercise 5
 
-Replace the code in that chunk so that it removes `"test_year"`, `"Scores"`, and `"999"`, pivots the five exam columns longer into `exam` and `students`, and summarizes for each `exam` the number of `NA` cells (`blank_cells`) and the sum of non-missing `students` (`counted_students`). Render.
+Change the code so that it drops those three rows instead and, for each exam, counts the blank cells and adds up the students. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -694,7 +744,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: excel-workbooks-and-spreadsheet-organization-5
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it removes \"test_year\", \"Scores\", and \"999\", pivots the five exam columns longer into exam and students, and summarizes for each exam the number of NA cells (blank_cells) and the sum of non-missing students (counted_students). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that it drops those three rows instead and, for each exam, counts the blank cells and adds up the students. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -720,11 +770,11 @@ read_excel(
 
 ###
 
-Every `counted_students` sum matches the spreadsheet's `"Scores"` row to the exact test: `131,024` in `INTEGRATED ALGEBRA`, `113,804` in `GLOBAL HISTORY`, `104,201` in `LIVING ENVIRONMENT`, `103,886` in `ENGLISH`, and `91,756` in `U.S. HISTORY`. That exact match proves the 1 to 4 blank cells per exam represent `0` students rather than suppressed counts, which is why Broman and Kara Woo advise filling every cell and never leaving zero counts blank.
+Each exam's sum matches its `Scores` total exactly, so the 1 to 4 blank cells per exam must mean zero students. Broman and Woo advise filling every cell, because a reader cannot tell a blank zero from a missing value.
 
 ### Exercise 6
 
-Replace the code in that chunk so that it drops `"test_year"`, `"Scores"`, and `"999"`, converts `label` to numeric `score`, pivots the five exam columns longer into `exam` and `students`, replaces `NA` in `students` with `0` via `replace_na()`, formats `exam` in Title Case (restoring `"U.S. History"`), and selects `score`, `exam`, and `students`. Render.
+Change the code so that, after dropping those three rows, it makes a tidy table with one row for each score and exam, giving the number of students. Record blank cells as 0, and write the exam names in Title Case. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -732,7 +782,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: excel-workbooks-and-spreadsheet-organization-6
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it drops \"test_year\", \"Scores\", and \"999\", converts label to numeric score, pivots the five exam columns longer into exam and students, replaces NA in students with 0 via replace_na(), formats exam in Title Case (restoring \"U.S. History\"), and selects score, exam, and students. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that, after dropping those three rows, it makes a tidy table with one row for each score and exam, giving the number of students. Record blank cells as 0, and write the exam names in Title Case. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -759,17 +809,17 @@ read_excel(
 
 ###
 
-The tidied rectangle has `505` rows (`101` integer scores from `0` to `100` across `5` exams), with one observation per row and one value per cell. At score `1`, `Integrated Algebra` now explicitly records `0` students alongside `8` in `Global History` and `69` in `English`.
+The tidy table has 505 rows, one for each of 101 scores on each exam, with one value in each cell. Integrated Algebra at a score of 1 now records 0 students instead of a blank.
 
 ### Exercise 7
 
-In the R Terminal, run `?dslabs::nyc_regents_scores` to inspect the pre-cleaned version of this dataset in **dslabs**, and copy and paste the `Description` and `Source` sections.
+In the R Terminal, open the help page for `nyc_regents_scores`, a cleaned version of these data in **dslabs**. Copy and paste its Description and Source sections.
 
 ```{r}
 #| label: excel-workbooks-and-spreadsheet-organization-7
 #| echo: false
 learnr2::question(
-  "In the R Terminal, run ?dslabs::nyc_regents_scores to inspect the pre-cleaned version of this dataset in dslabs, and copy and paste the Description and Source sections.",
+  "In the R Terminal, open the help page for nyc_regents_scores, a cleaned version of these data in dslabs. Copy and paste its Description and Source sections.",
   type = "reflection",
   show_text = FALSE
 )
@@ -791,11 +841,11 @@ Source:
 
 ###
 
-Even clean R package datasets like `nyc_regents_scores` began as messy files like `2010_bigfive_regents.xls` that an analyst had to import and strip of header metadata and `999` rows. The source credits the New York City Department of Education via *New York Times* graphics editor Amanda Cox, who charted these 2010 exam distributions.
+Even a clean package dataset like `nyc_regents_scores` began as a messy file like this one. The source credits the New York City Department of Education via *New York Times* graphics editor Amanda Cox.
 
 ### Exercise 8
 
-Replace the end of your pipeline in `analysis.qmd` so that it sums `students` across all five exams for each `score` and shows the six scores with the most exams using `slice_max(students, n = 6)`. Render.
+Change the end of your pipeline so that it adds up the students across all five exams for each score, and shows the six scores with the most exams. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -803,7 +853,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: excel-workbooks-and-spreadsheet-organization-8
 #| echo: false
 learnr2::question(
-  "Replace the end of your pipeline in analysis.qmd so that it sums students across all five exams for each score and shows the six scores with the most exams using slice_max(students, n = 6). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the end of your pipeline so that it adds up the students across all five exams for each score, and shows the six scores with the most exams. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -828,11 +878,11 @@ read_excel(
 
 ###
 
-Out of `544,671` scored exams across all five subjects, score `65` — the minimum passing mark for a New York Regents diploma — leads every other score with `33,654` exams, far ahead of `67` (`21,119`) and `69` (`15,307`). Smooth bell-shaped test distributions do not jump to a sharp peak at an administrative cutoff on their own.
+A score of 65, the minimum passing mark, leads every other score with 33,654 exams, far ahead of 67 with 21,119. A smooth test distribution does not jump to a sharp peak at a cutoff on its own.
 
 ### Exercise 9
 
-Replace `slice_max(students, n = 6)` at the end of that pipeline with `filter(between(score, 60, 70))` and `arrange(score)` to examine total exam counts point by point around `65`. Render.
+Change the end of the pipeline so that it shows the total for every score from 60 to 70, in order. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -840,7 +890,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: excel-workbooks-and-spreadsheet-organization-9
 #| echo: false
 learnr2::question(
-  "Replace slice_max(students, n = 6) at the end of that pipeline with filter(between(score, 60, 70)) and arrange(score) to examine total exam counts point by point around 65. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the end of the pipeline so that it shows the total for every score from 60 to 70, in order. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -866,11 +916,11 @@ read_excel(
 
 ###
 
-Counts step down from `7,476` at `60` to `4,672` at `63`, plunge to only `790` at `64`, and then surge more than 42-fold to `33,654` at `65`. In 2010, New York City high school teachers graded their own students' Regents exams in-house, and routine re-scoring of borderline papers near passing moved thousands of exams out of `62`–`64` onto `65`.
+Only 790 exams scored 64, and 33,654 scored 65. In 2010, teachers graded their own students' Regents exams, and re-scoring of papers just below passing moved thousands of them onto 65.
 
 ### Exercise 10
 
-Replace the end of that pipeline so that for each `exam` (formatted in Title Case with `"U.S. History"`), it summarizes `total` exams, student counts `at_64` and `at_65`, and `pass_rate` (the proportion of students scoring `65` or higher), sorted from highest to lowest `at_65`. Render.
+Change the end of the pipeline so that, for each exam, it shows the total, the number of students at 64 and at 65, and the share who scored 65 or higher. Sort by the number at 65. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -878,7 +928,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: excel-workbooks-and-spreadsheet-organization-10
 #| echo: false
 learnr2::question(
-  "Replace the end of that pipeline so that for each exam (formatted in Title Case with \"U.S. History\"), it summarizes total exams, student counts at_64 and at_65, and pass_rate (the proportion of students scoring 65 or higher), sorted from highest to lowest at_65. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the end of the pipeline so that, for each exam, it shows the total, the number of students at 64 and at 65, and the share who scored 65 or higher. Sort by the number at 65. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -912,11 +962,11 @@ read_excel(
 
 ###
 
-Every exam shows the same hollow notch at `64` and spike at `65`: `Integrated Algebra` jumps from `102` at `64` to `8,451` at `65` (`52.6%` passing), `Global History` has the lowest pass rate at `49.1%` (`349` vs. `6,392`), and `English` (`65.6%` passing) records just `1` student at `64` against `6,084` at `65`.
+Every exam has the same notch at 64 and spike at 65. English records just 1 student at 64 against 6,084 at 65.
 
 ### Exercise 11
 
-Replace the summary at the end of that pipeline with a faceted column chart (`geom_col()`) of `students` on the y-axis against `score` on the x-axis, faceted by `exam` with free y-axis scales (`scales = "free_y"`) and a dashed vertical line at `65`. Render.
+Replace the summary with a column chart of students by score, with one panel for each exam, each panel on its own y-axis scale, and a dashed line at 65. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -924,7 +974,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: excel-workbooks-and-spreadsheet-organization-11
 #| echo: false
 learnr2::question(
-  "Replace the summary at the end of that pipeline with a faceted column chart (geom_col()) of students on the y-axis against score on the x-axis, faceted by exam with free y-axis scales (scales = \"free_y\") and a dashed vertical line at 65. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the summary with a column chart of students by score, with one panel for each exam, each panel on its own y-axis scale, and a dashed line at 65. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -957,11 +1007,11 @@ read_excel(
 
 ###
 
-In all five panels, student counts drop away just left of the dashed `65` line and shoot upward right on `65`. Had we converted `label` to numeric without first removing row `"999"`, each x-axis would have run from `0` to `999` and compressed the real `0`–`100` distribution into a narrow sliver on the left.
+In all five panels, counts drop away just left of the dashed line and shoot up at 65. Had row 999 stayed in, each x-axis would have run to 999 and squeezed the real scores into a sliver on the left.
 
 ### Exercise 12
 
-Improve the plot. Fill bars by whether `score >= 65` (`"Passing (65+)"` vs. `"Below 65"`), format y-axis ticks with `scales::label_comma()`, place the legend at the top, apply `theme_minimal()`, and add human-readable axis labels, a Title Case title, a subtitle stating the jump from score 64 to 65 across all five exams, and a source caption. Render.
+Improve the plot. Color the passing scores, 65 and above, differently from the rest, and add clear axis labels, a title, a subtitle stating the takeaway, a caption with the source, and a theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -969,7 +1019,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: excel-workbooks-and-spreadsheet-organization-12
 #| echo: false
 learnr2::question(
-  "Improve the plot. Fill bars by whether score >= 65 (\"Passing (65+)\" vs. \"Below 65\"), format y-axis ticks with scales::label_comma(), place the legend at the top, apply theme_minimal(), and add human-readable axis labels, a Title Case title, a subtitle stating the jump from score 64 to 65 across all five exams, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Color the passing scores, 65 and above, differently from the rest, and add clear axis labels, a title, a subtitle stating the takeaway, a caption with the source, and a theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1014,13 +1064,38 @@ read_excel(
 
 ###
 
-After *The New York Times* published this distribution in 2011, New York State barred teachers from scoring their own students' Regents exams, and the sharp notch below `65` largely disappeared in later years. Auditing sheet names, embedded totals, blank cells, and sentinel codes turned an untidy `.xls` file into clear policy evidence.
+After *The New York Times* published this distribution in 2011, New York State barred teachers from scoring their own students' Regents exams. The sharp notch below 65 largely disappeared in later years.
+
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: excel-workbooks-and-spreadsheet-organization-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The plot shows how many students got each score, from 0 to 100, on five New York City Regents exams in 2010. Every exam has a gap just below 65 and a spike at 65: 33,654 exams scored 65, and only 790 scored 64.
+
+###
+
+These counts cover 544,671 scored exams. A spike this large at a cutoff is a sign that a rule, not the students alone, shaped the scores.
 
 ## Summary
 
-This tutorial covered [Chapter 6: Importing data](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/importing-data.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You have learned how to locate files, inspect delimiters and character encodings, and parse CSV files with **readr** and **data.table**, and how to import and tidy multi-sheet Excel workbooks from **dslabs** with **readxl** to uncover scoring jumps on New York City Regents exams.
+This tutorial covered [Chapter 6: Importing data](https://rafalab.dfci.harvard.edu/dsbook-part-1/R/importing-data.html) from [*Introduction to Data Science: Data Wrangling and Visualization with R*](https://rafalab.dfci.harvard.edu/dsbook-part-1/) (2nd edition) by Rafael A. Irizarry. You inspected and parsed text files with **readr** and **data.table**, and imported and tidied an Excel file from **dslabs** with **readxl**.
 
-For practical rules on structuring spreadsheets so they import cleanly without embedded totals or missing-value traps, read Karl Broman and Kara Woo's paper ["Data Organization in Spreadsheets"](https://doi.org/10.1080/00031305.2017.1375989) in *The American Statistician*. For additional examples of parsing delimited text files and Excel workbooks in R, read the [Data Import](https://r4ds.hadley.nz/data-import.html) and [Spreadsheets](https://r4ds.hadley.nz/spreadsheets.html) chapters of *R for Data Science*.
+For more, read Karl Broman and Kara Woo's ["Data Organization in Spreadsheets"](https://doi.org/10.1080/00031305.2017.1375989) and the [Data Import](https://r4ds.hadley.nz/data-import.html) and [Spreadsheets](https://r4ds.hadley.nz/spreadsheets.html) chapters of *R for Data Science*.
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1048,7 +1123,7 @@ https://github.com/your-github-username/importing-data/blob/main/analysis.qmd
 
 ###
 
-When data live on the web rather than inside an installed package, you can fetch a local copy with `download.file()` or read into a temporary path from `tempfile()`, remembering that `download.file()` overwrites existing files without warning. Naming your files and repositories with lowercase letters and hyphens instead of spaces, like `importing-data`, keeps paths portable across operating systems and URLs.
+When data live on the web rather than in a package, you can download a local copy. A download overwrites an existing file of the same name without warning.
 
 ### Exercise 2
 
@@ -1078,7 +1153,7 @@ https://your-github-username.github.io/importing-data/
 
 ###
 
-Importing data cleanly is only the beginning of an analysis: once `olive.csv` and `2010_bigfive_regents.xls` became tidy tables, plotting their distributions exposed the negative correlation between fatty acids and the 42-fold jump at score `65`. The next part of the book turns directly to visualizing data distributions systematically.
+Once `olive.csv` and `2010_bigfive_regents.xls` became tidy tables, plots exposed the trade-off between two fatty acids and the spike at a score of 65. Neither finding was visible in the raw files.
 
 ## Your Answers
 
