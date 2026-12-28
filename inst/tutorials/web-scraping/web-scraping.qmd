@@ -441,7 +441,7 @@ A rate, unlike a count, does not climb with population, so California, with 37.3
 
 ### Exercise 10
 
-Improve the plot. Show the x-axis with commas, add a dashed line at the median rate, 2.7, and label the states with a rate of at least 5 or a population of at least 20 million, setting the seed to 1. Add a title, axis labels, a subtitle stating the main finding, and a source caption. Give it a minimal theme. Render.
+Improve the plot. Add a dashed line at the median rate, 2.7, and label the states with a rate of at least 5 or a population of at least 20 million, setting the seed to 1. Add a title, a subtitle with the main finding, axis labels, a source caption, and a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -449,7 +449,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: scraping-html-tables-10
 #| echo: false
 learnr2::question(
-  "Improve the plot. Show the x-axis with commas, add a dashed line at the median rate, 2.7, and label the states with a rate of at least 5 or a population of at least 20 million, setting the seed to 1. Add a title, axis labels, a subtitle stating the main finding, and a source caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Add a dashed line at the median rate, 2.7, and label the states with a rate of at least 5 or a population of at least 20 million, setting the seed to 1. Add a title, a subtitle with the main finding, axis labels, a source caption, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
